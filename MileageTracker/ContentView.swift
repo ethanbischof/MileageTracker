@@ -194,15 +194,16 @@ private struct DaySections: View {
             }
         }
 
-        Section("Export") {
-            ShareLink(item: PDFExport(log: log), preview: SharePreview(log.fileName + ".pdf")) {
-                Label("PDF with Map", systemImage: "map")
-            }
-            ShareLink(item: CSVExport(log: log), preview: SharePreview(log.fileName + ".csv")) {
-                Label("CSV Spreadsheet", systemImage: "tablecells")
+        if !waypoints.isEmpty {
+            Section("Export") {
+                ShareLink(item: PDFExport(log: log), preview: SharePreview(log.fileName + ".pdf")) {
+                    Label("PDF with Map", systemImage: "map")
+                }
+                ShareLink(item: CSVExport(log: log), preview: SharePreview(log.fileName + ".csv")) {
+                    Label("CSV Spreadsheet", systemImage: "tablecells")
+                }
             }
         }
-        .disabled(waypoints.isEmpty)
     }
 }
 

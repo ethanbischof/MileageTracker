@@ -1,7 +1,4 @@
 {
-  "features" : [
-    "refractivity"
-  ],
   "fill" : {
     "linear-gradient" : [
       "display-p3:0.27760,0.32796,0.48372,1.00000",
@@ -42,11 +39,6 @@
         }
       ],
       "lighting" : "individual",
-      "refractivity" : {
-        "depth" : 0.4868359375,
-        "enabled" : true,
-        "strength" : -0.0491015625
-      },
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
