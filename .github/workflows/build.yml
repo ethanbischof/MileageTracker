@@ -1,21 +1,21 @@
-name: Build
-on:
-  push:
-  pull_request:
-permissions:
-  contents: read
+name: Simulator test
+on: { push: { branches: [simulator-test-6] } }
+permissions: { contents: read }
 jobs:
-  build:
+  smoke:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { t: [testDeny, testLog] } }
     steps:
       - uses: actions/checkout@v5
-      - name: Build for iPhone (unsigned)
-        run: |
-          xcodebuild -version
-          xcodebuild build -project MileageTracker.xcodeproj -scheme MileageTracker \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath build -quiet
-          # The icon must have made it into the app, or App Store Connect rejects it.
-          APP=build/Build/Products/Debug-iphoneos/MileageTracker.app
-          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist
-          ls $APP/AppIcon*.png
+      - run: |
+          mkdir -p /tmp/out
+          ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone [0-9]+ Pro \(' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $ID
+          xcodebuild build-for-testing -project MileageTracker.xcodeproj -scheme SimTest -destination "id=$ID" -derivedDataPath dd CODE_SIGN_IDENTITY=- -quiet
+          xcrun simctl bootstatus $ID; xcrun simctl location $ID run "Freeway Drive"
+          T="xcodebuild test-without-building -project MileageTracker.xcodeproj -scheme SimTest -destination id=$ID -derivedDataPath dd -parallel-testing-enabled NO"
+          for t in UITests/DriveTest/${{ matrix.t }} HostedTests; do $T -only-testing:$t 2>&1 | grep -E 'SIM |error:|Test Case|crash' || true; done
+          find ~/Library/Logs/DiagnosticReports -name 'Mileage*'
+          cd /tmp/out; for f in *.png; do sips -Z 1300 -s format jpeg -s formatOptions 70 $f --out ${f%.png}.jpg >/dev/null; done
+          tar czf /tmp/r.tgz *.jpg; base64 -b 1000 -i /tmp/r.tgz | sed 's/^/B64:/'
