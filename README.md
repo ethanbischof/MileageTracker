@@ -2,7 +2,8 @@
 
 One on/off button. Saves a GPS fix about every 3 minutes while moving, then
 fills in the roads between fixes with Apple Maps. Exports a day or month as
-CSV, or as a PDF with a map. Apple frameworks only; needs iOS 17 and Xcode 16 or later.
+CSV, or as a PDF with a map. Apple frameworks only; needs iOS 27 and
+Xcode 27 or later.
 
 ## Install
 1. Open `MileageTracker.xcodeproj` in Xcode.

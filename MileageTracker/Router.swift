@@ -1,4 +1,3 @@
-import Contacts
 import MapKit
 import SwiftData
 
@@ -16,8 +15,9 @@ enum Router {
             if Task.isCancelled { return }
 
             let request = MKDirections.Request()
-            request.source = MKMapItem(placemark: MKPlacemark(coordinate: waypoint.fromCoordinate))
-            request.destination = MKMapItem(placemark: MKPlacemark(coordinate: waypoint.coordinate))
+            let origin = CLLocation(latitude: waypoint.fromLatitude, longitude: waypoint.fromLongitude)
+            request.source = MKMapItem(location: origin, address: nil)
+            request.destination = MKMapItem(location: waypoint.location, address: nil)
             request.transportType = .automobile
 
             do {
@@ -45,9 +45,9 @@ enum Router {
         for stop in stops where stop.address == nil {
             if Task.isCancelled { return }
             do {
-                let placemark = try await CLGeocoder().reverseGeocodeLocation(stop.location).first
-                stop.address = placemark?.shortAddress ?? stop.coordinateText
-            } catch let error as CLError where error.code == .geocodeFoundNoResult {
+                let place = try await MKReverseGeocodingRequest(location: stop.location)?.mapItems.first
+                stop.address = place?.streetCityState ?? stop.coordinateText
+            } catch let error as MKError where error.code == .placemarkNotFound {
                 stop.address = stop.coordinateText
             } catch {
                 return // offline or rate-limited: retried later
@@ -56,11 +56,20 @@ enum Router {
     }
 }
 
-private extension CLPlacemark {
-    var shortAddress: String? {
-        let parts = [postalAddress?.street ?? name, locality, administrativeArea]
-            .compactMap { $0 }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+private extension MKMapItem {
+    /// "street, city, state", or nil if there is no city, such as at sea.
+    /// MapKit only offers "street, city" and "city, state", so join the two.
+    var streetCityState: String? {
+        guard let cityState = addressRepresentations?.cityWithContext(.short), !cityState.isEmpty else { return nil }
+        var parts = (address?.shortAddress ?? "").components(separatedBy: ", ")
+        let city = parts.removeLast().trimmingCharacters(in: .whitespaces)
+        guard let cityRange = cityState.range(of: city, options: .backwards) else { return cityState }
+        let state = cityState[cityRange.upperBound...].trimmingCharacters(in: [",", " "])
+
+        // Without a street, MapKit can put the city or a bare ZIP code there.
+        var street = parts.joined(separator: ", ")
+        if street == city || !", \(address?.fullAddress ?? "")".contains(", \(street), ") { street = "" }
+        return [street, city, state].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
