@@ -33,6 +33,8 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var anchor: CLLocation?
     @ObservationIgnored private var hasRestFix = false
     @ObservationIgnored private var fixStarted: Date?
+    /// Coarse updates since the last saved fix, for the diagnostic log.
+    @ObservationIgnored private var updates = 0
     @ObservationIgnored private var widgetRefreshed = Date.distantPast
 
     private override init() {
@@ -44,6 +46,8 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         authorization = manager.authorizationStatus
         isPrecise = manager.accuracyAuthorization == .fullAccuracy
         super.init()
+        DiagnosticLog.start()
+        DiagnosticLog.add("tracking \(state), \(access)")
 
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
@@ -66,12 +70,28 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    private var access: String {
+        let name = switch authorization {
+        case .notDetermined: "not asked"
+        case .restricted: "restricted"
+        case .denied: "denied"
+        case .authorizedWhenInUse: "while using"
+        case .authorizedAlways: "always"
+        @unknown default: "unknown"
+        }
+        return "location access: \(name), precise: \(isPrecise)"
+    }
+
     /// Location is off for this app or the whole iPhone, so only Settings can turn it on.
     var isDenied: Bool { authorization == .denied || authorization == .restricted }
 
     func set(_ newState: TrackingState) {
         guard newState != state, !(state == .off && newState == .paused) else { return }
-        if newState == .on, isDenied { return }
+        if newState == .on, isDenied {
+            DiagnosticLog.add("can't turn on, \(access)")
+            return
+        }
+        DiagnosticLog.add("tracking \(state) -> \(newState)")
         if state == .on { finishDrive() }
         if state == .off { startedAt = .now }
         state = newState
@@ -131,6 +151,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     // MARK: Fixes
 
     private func handle(_ location: CLLocation) {
+        updates += 1
         guard state == .on, isUsable(location) else { return }
         if !isNear(location, anchor, within: Self.minimumMove) {
             anchor = location
@@ -158,6 +179,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     private func requestFix() {
         // One request at a time, but don't wait forever for a lost answer.
         if let fixStarted, Date.now.timeIntervalSince(fixStarted) < 60 { return }
+        if fixStarted != nil { DiagnosticLog.add("fix timed out, asking again") }
         fixStarted = .now
         fixManager.requestLocation()
     }
@@ -170,7 +192,11 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     }
 
     private func saveIfMoved(_ location: CLLocation) {
-        guard isUsable(location) else { return }
+        guard isUsable(location) else {
+            DiagnosticLog.add("fix ignored, accuracy \(Int(location.horizontalAccuracy)) m, "
+                + "age \(Int(-location.timestamp.timeIntervalSinceNow)) s")
+            return
+        }
         let arrival = isNear(location, anchor, within: Self.minimumMove) ? anchor!.timestamp : location.timestamp
         if let last {
             if location.timestamp <= last.date || isNear(location, last.location, within: 50) { return }
@@ -178,7 +204,14 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         }
         let waypoint = Waypoint(location, arrival: arrival, from: last)
         container.mainContext.insert(waypoint)
-        try? container.mainContext.save()
+        do {
+            try container.mainContext.save()
+        } catch {
+            DiagnosticLog.add("saving failed: \(error)")
+        }
+        DiagnosticLog.add("saved fix, accuracy \(Int(location.horizontalAccuracy)) m, "
+            + "\(Int(waypoint.meters)) m from the last one, \(updates) updates since")
+        updates = 0
         last = waypoint
         updateWidget()
     }
@@ -210,6 +243,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         // The continuous manager keeps trying by itself after temporary failures.
         let isFix = manager === fixManager
         MainActor.assumeIsolated {
+            DiagnosticLog.add("\(isFix ? "fix" : "updates") failed: \((error as NSError).domain) \((error as NSError).code)")
             if isFix { finishFix(nil) }
         }
     }
@@ -219,6 +253,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         MainActor.assumeIsolated {
             authorization = self.manager.authorizationStatus
             isPrecise = self.manager.accuracyAuthorization == .fullAccuracy
+            DiagnosticLog.add(access)
             if state == .on {
                 // Don't claim to be tracking without access, such as after Don't Allow.
                 if isDenied || authorization == .notDetermined { set(.off) } else { startUpdates() }

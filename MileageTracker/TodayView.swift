@@ -50,9 +50,14 @@ struct TodayView: View {
                     Link(destination: URL(string: "mailto:ethan@ethan-it.com?subject=Mileage%20Help")!) {
                         Label("Contact Support", systemImage: "envelope")
                     }
+                    ShareLink(item: DiagnosticLogExport(), preview: SharePreview("Mileage Diagnostics")) {
+                        Label("Share Diagnostic Log", systemImage: "doc.text")
+                    }
                     Link(destination: URL(string: "https://ethanbischof.github.io/MileageTracker/privacy.html")!) {
                         Label("Privacy Policy", systemImage: "hand.raised")
                     }
+                } footer: {
+                    Text("The diagnostic log has times, distances and errors, but no locations or addresses.")
                 }
             }
             .navigationTitle("Today")

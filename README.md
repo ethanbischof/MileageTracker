@@ -21,6 +21,9 @@ Xcode 27 or later.
 - The fix interval and movement threshold are at the top of `Tracker.swift`.
 
 ## Help
+If something goes wrong, tap **Share Diagnostic Log** at the bottom of Today. The log
+has no locations or addresses.
+
 Email [ethan@ethan-it.com](mailto:ethan@ethan-it.com?subject=Mileage%20Help).
 See the [privacy policy](https://ethanbischof.github.io/MileageTracker/privacy.html).
 

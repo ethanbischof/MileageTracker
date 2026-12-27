@@ -35,7 +35,12 @@ struct PDFExport: Transferable {
         FileRepresentation(exportedContentType: .pdf) { export in
             let log = try await export.source.log()
             let url = URL.temporaryDirectory.appending(path: log.period.fileName + ".pdf")
-            try await log.pdf().write(to: url)
+            do {
+                try await log.pdf().write(to: url)
+            } catch {
+                await DiagnosticLog.add("PDF failed: \((error as NSError).domain) \((error as NSError).code)")
+                throw error
+            }
             return SentTransferredFile(url)
         }
     }

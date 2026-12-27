@@ -35,10 +35,16 @@ enum Router {
             } catch let error as MKError where error.code == .directionsNotFound {
                 waypoint.leg = .straight
             } catch {
+                log("route", error)
                 return // offline or rate-limited: stays pending, retried later
             }
             try? context.save()
         }
+    }
+
+    private static func log(_ lookup: String, _ error: Error) {
+        guard !Task.isCancelled else { return }
+        DiagnosticLog.add("\(lookup) lookup failed: \((error as NSError).domain) \((error as NSError).code)")
     }
 
     static func fillAddresses(for stops: [Waypoint]) async {
@@ -50,6 +56,7 @@ enum Router {
             } catch let error as MKError where error.code == .placemarkNotFound {
                 stop.address = stop.coordinateText
             } catch {
+                log("address", error)
                 return // offline or rate-limited: retried later
             }
         }
