@@ -67,6 +67,8 @@ private struct ExportSections: View {
                 Label("Distance", systemImage: "car.fill")
             }
             .findsAddresses(for: stops)
+            CostRow(days: Array(waypoints.metersByDay.values))
+            RateLink()
         } footer: {
             if waypoints.isEmpty {
                 Text("There are no drives to export for \(period.title).")

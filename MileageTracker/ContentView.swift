@@ -15,6 +15,7 @@ struct ContentView: View {
                 .tabItem { Label("Export", systemImage: "square.and.arrow.up") }
         }
         .task(id: scenePhase) {
+            if scenePhase == .active { tracker.appDidOpen() }
             // Keep going while the app is open; Apple limits how fast routes can be requested.
             while scenePhase == .active, !Task.isCancelled {
                 tracker.fillRoutes()

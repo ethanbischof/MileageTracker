@@ -47,6 +47,9 @@ struct TodayView: View {
                 }
                 DaySections(day: today, liveMeters: tracker.liveMeters)
                 Section {
+                    RateLink()
+                }
+                Section {
                     Link(destination: URL(string: "mailto:ethan@ethan-it.com?subject=Mileage%20Help")!) {
                         Label("Contact Support", systemImage: "envelope")
                     }

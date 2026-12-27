@@ -63,7 +63,6 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         manager.distanceFilter = kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically = false
         manager.allowsBackgroundLocationUpdates = true
-        manager.showsBackgroundLocationIndicator = true
 
         fixManager.delegate = self
         fixManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
@@ -75,6 +74,8 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
             // Only continue the same drive: the latest fix may be from before it.
             last = (try? container.mainContext.fetch(latest))?.first { $0.date >= resumedAt }
             startUpdates()
+            // Whether iOS opened the app in the background isn't known until launching has finished.
+            Task { updateIndicator() }
         }
     }
 
@@ -128,9 +129,27 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
 
     private func startUpdates() {
         fixStarted = nil
+        updateIndicator()
         manager.startUpdatingLocation()
         // Lets iOS relaunch the app if it was closed to free up memory.
         manager.startMonitoringSignificantLocationChanges()
+    }
+
+    /// The large location indicator is only shown for tracking that started in the
+    /// background, such as from the widget, because iOS may cut that short without it.
+    /// (Without Always permission, iOS always shows it.)
+    private func updateIndicator() {
+        let shows = UIApplication.shared.applicationState == .background
+        guard shows != manager.showsBackgroundLocationIndicator else { return }
+        manager.showsBackgroundLocationIndicator = shows
+        DiagnosticLog.add("location indicator \(shows ? "shown" : "hidden")")
+    }
+
+    /// Restarts updates that began in the background now that the app is open, to hide the indicator.
+    func appDidOpen() {
+        guard state == .on, manager.showsBackgroundLocationIndicator else { return }
+        manager.stopUpdatingLocation()
+        startUpdates()
     }
 
     // MARK: Widget

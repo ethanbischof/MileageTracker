@@ -32,27 +32,39 @@ struct MileageLog: Sendable {
     var period: Period
     /// The days with data, in order.
     var days: [DayLog]
+    var rate = MileageRate(customCents: nil)
 
     var entries: [DayLog.Entry] { days.flatMap(\.entries) }
     var miles: Double { days.reduce(0) { $0 + $1.miles } }
+    var cost: Double { days.reduce(0) { $0 + cost(of: $1) } }
+
+    func cost(of day: DayLog) -> Double { rate.cost(meters: day.meters) }
 
     var csv: String {
         var total = 0.0
-        let rows = entries.map { entry in
-            total += entry.meters
-            return [
-                DayLog.format(entry.date, "yyyy-MM-dd HH:mm:ss"),
-                String(format: "%.6f", entry.latitude),
-                String(format: "%.6f", entry.longitude),
-                String(format: "%.2f", DayLog.miles(entry.meters)),
-                String(format: "%.2f", DayLog.miles(total)),
-                entry.method,
-                entry.stop?.arrived.map { DayLog.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
-                entry.stop?.left.map { DayLog.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
-                entry.stop.map { "\"" + $0.address.replacingOccurrences(of: "\"", with: "\"\"") + "\"" } ?? "",
-            ].joined(separator: ",")
+        var earlierCost = 0.0
+        let rows = days.flatMap { day in
+            var dayMeters = 0.0
+            defer { earlierCost += cost(of: day) }
+            return day.entries.map { entry in
+                total += entry.meters
+                dayMeters += entry.meters
+                return [
+                    DayLog.format(entry.date, "yyyy-MM-dd HH:mm:ss"),
+                    String(format: "%.6f", entry.latitude),
+                    String(format: "%.6f", entry.longitude),
+                    String(format: "%.2f", DayLog.miles(entry.meters)),
+                    String(format: "%.2f", DayLog.miles(total)),
+                    entry.method,
+                    entry.stop?.arrived.map { DayLog.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
+                    entry.stop?.left.map { DayLog.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
+                    entry.stop.map { "\"" + $0.address.replacingOccurrences(of: "\"", with: "\"\"") + "\"" } ?? "",
+                    String(format: "%.4f", rate.cents / 100),
+                    String(format: "%.2f", earlierCost + rate.cost(meters: dayMeters)),
+                ].joined(separator: ",")
+            }
         }
-        return (["time,latitude,longitude,leg_miles,total_miles,method,arrived,left,address"] + rows)
+        return (["time,latitude,longitude,leg_miles,total_miles,method,arrived,left,address,rate_per_mile,total_cost"] + rows)
             .joined(separator: "\r\n") + "\r\n"
     }
 }

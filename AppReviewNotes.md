@@ -9,7 +9,8 @@ use the same text for TestFlight's Beta App Review.
 >
 > Location is requested only when the user first turns on Track Mileage. It is
 > recorded only while tracking is on, and stops when it is paused or turned off.
-> The system location indicator is shown while tracking in the background. The
+> The large location indicator is shown when tracking was started from the widget;
+> otherwise iOS shows its standard status bar arrow. The
 > app still opens, shows history and exports without location access.
 >
 > Drives are stored on the device. Coordinates are sent only to Apple Maps, for

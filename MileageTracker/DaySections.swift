@@ -32,6 +32,7 @@ struct DaySections: View {
                 Label("Distance", systemImage: "car.fill")
             }
             .findsAddresses(for: waypoints.stops)
+            CostRow(days: [log.meters + liveMeters])
             if let first = log.entries.first, let last = log.entries.last {
                 LabeledContent {
                     Text("\(first.date, format: .dateTime.hour().minute()) – \(last.date, format: .dateTime.hour().minute())")

@@ -5,7 +5,7 @@ import UIKit
 extension MileageLog {
     @MainActor
     init(period: Period, in context: ModelContext) throws {
-        self.init(period: period, days: try context.fetch(Waypoint.during(period)).dayLogs)
+        self.init(period: period, days: try context.fetch(Waypoint.during(period)).dayLogs, rate: .saved)
     }
 
     // Both run off the main thread, so the app stays responsive.
@@ -42,6 +42,8 @@ private extension MileageLog {
                     + " to \(last.date.formatted(date: .omitted, time: .shortened))"
             }
             summary.draw(at: CGPoint(x: 36, y: 72), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
+            "\(MileageRate.text(dollars: cost)) at \(rate.text) per mile"
+                .draw(at: CGPoint(x: 36, y: 94), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
             map.draw(in: mapFrame)
             if case .month = period { drawDays(in: context) }
             drawStops(in: context, page: page)
@@ -51,19 +53,20 @@ private extension MileageLog {
     /// One page: even 31 days and the total fit.
     func drawDays(in context: UIGraphicsPDFRendererContext) {
         context.beginPage()
-        "Miles per Day".draw(at: CGPoint(x: 36, y: 36), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 18)])
+        "Miles and Cost per Day".draw(at: CGPoint(x: 36, y: 36), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 18)])
         var y = 72.0
-        func drawRow(_ label: String, _ miles: Double, font: UIFont) {
+        func drawRow(_ label: String, _ miles: Double, _ cost: Double, font: UIFont) {
             label.draw(at: CGPoint(x: 36, y: y), withAttributes: [.font: font])
-            let text = String(format: "%.1f", miles)
-            let width = text.size(withAttributes: [.font: font]).width
-            text.draw(at: CGPoint(x: 300 - width, y: y), withAttributes: [.font: font])
+            for (text, right) in [(String(format: "%.1f", miles), 300.0), (MileageRate.text(dollars: cost), 400)] {
+                let width = text.size(withAttributes: [.font: font]).width
+                text.draw(at: CGPoint(x: right - width, y: y), withAttributes: [.font: font])
+            }
             y += 20
         }
         for day in days {
-            drawRow(day.title, day.miles, font: .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            drawRow(day.title, day.miles, cost(of: day), font: .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         }
-        drawRow("Total", miles, font: .monospacedDigitSystemFont(ofSize: 12, weight: .bold))
+        drawRow("Total", miles, cost, font: .monospacedDigitSystemFont(ofSize: 12, weight: .bold))
     }
 
     func drawStops(in context: UIGraphicsPDFRendererContext, page: CGRect) {
