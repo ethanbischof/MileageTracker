@@ -110,7 +110,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         let old = TrackingStatus.saved
         let new = TrackingStatus(state: state, startedAt: startedAt, resumedAt: resumedAt,
                                  canStartInBackground: authorization == .authorizedAlways,
-                                 milesDate: today, miles: waypoints.reduce(0) { $0 + $1.meters } / 1609.344)
+                                 milesDate: today, miles: waypoints.reduce(0) { $0 + $1.countedMeters } / 1609.344)
         guard new != old else { return }
         TrackingStatus.saved = new
 

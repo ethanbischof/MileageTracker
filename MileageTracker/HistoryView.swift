@@ -7,7 +7,7 @@ struct HistoryView: View {
     /// Leaves out the route shapes, which would be a lot to load for every day.
     static var allWaypoints: FetchDescriptor<Waypoint> {
         var descriptor = FetchDescriptor<Waypoint>(sortBy: [SortDescriptor(\.date, order: .reverse)])
-        descriptor.propertiesToFetch = [\.date, \.meters]
+        descriptor.propertiesToFetch = [\.date, \.meters, \.isTrimmed, \.isLegTrimmed]
         return descriptor
     }
 

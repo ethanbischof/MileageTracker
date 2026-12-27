@@ -62,7 +62,7 @@ private struct ExportSections: View {
 
         Section {
             LabeledContent {
-                Text(DayLog.distance(waypoints.reduce(0) { $0 + $1.meters })).monospacedDigit()
+                Text(DayLog.distance(waypoints.reduce(0) { $0 + $1.countedMeters })).monospacedDigit()
             } label: {
                 Label("Distance", systemImage: "car.fill")
             }
@@ -83,7 +83,7 @@ private struct ExportSections: View {
                     Label("CSV Spreadsheet", systemImage: "tablecells")
                 }
             } footer: {
-                let routes = waypoints.count(where: { $0.leg == .pending })
+                let routes = waypoints.count(where: { $0.leg == .pending && $0.countsLeg })
                 let addresses = stops.count(where: { $0.address == nil })
                 VStack(alignment: .leading) {
                     if routes > 0 {

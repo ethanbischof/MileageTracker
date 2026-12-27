@@ -13,8 +13,8 @@ struct DaySections: View {
     }
 
     var body: some View {
-        let log = waypoints.dayLogs.first ?? DayLog(day: day, entries: [])
-        let pending = waypoints.count(where: { $0.leg == .pending })
+        let log = DayLog(day: day, waypoints: waypoints)
+        let pending = waypoints.count(where: { $0.leg == .pending && $0.countsLeg })
 
         Section {
             LabeledContent {
@@ -23,7 +23,7 @@ struct DaySections: View {
                 Label("Distance", systemImage: "car.fill")
             }
             .findsAddresses(for: waypoints.stops)
-            if let first = waypoints.first, let last = waypoints.last {
+            if let first = log.entries.first, let last = log.entries.last {
                 LabeledContent {
                     Text("\(first.date, format: .dateTime.hour().minute()) – \(last.date, format: .dateTime.hour().minute())")
                 } label: {
@@ -51,6 +51,10 @@ struct DaySections: View {
                     }
                 }
             }
+        }
+
+        if waypoints.count > 1 {
+            TrimSection(day: day, waypoints: waypoints)
         }
     }
 }

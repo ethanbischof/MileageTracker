@@ -14,7 +14,8 @@ CSV, or as a PDF with a map. Apple frameworks only; needs iOS 17 and Xcode 16 or
 ## Good to know
 - Don't swipe the app away in the app switcher while tracking; that can stop it.
 - Road routes are fetched while the app is open, and need a connection.
-- `method` in the CSV: `start` (tracking switched on), `road` (Apple Maps route),
+- `method` in the CSV: `start` (tracking switched on, or the route
+  was trimmed to start here), `road` (Apple Maps route),
   `straight` (no believable route), `pending` (route not fetched yet).
 - The fix interval and movement threshold are at the top of `Tracker.swift`.
 
