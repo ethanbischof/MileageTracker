@@ -13,6 +13,8 @@ struct DayLog: Sendable {
         var path: [Double]
         /// Set only where the car stopped, or where tracking started or ended.
         var stop: Stop?
+        /// The rate for this leg's trip, if it isn't the default.
+        var customCents: Double?
     }
 
     struct Stop: Sendable {
@@ -38,6 +40,53 @@ struct DayLog: Sendable {
     var meters: Double { entries.reduce(0) { $0 + $1.meters } }
     var miles: Double { Self.miles(meters) }
     var stops: [Stop] { entries.compactMap(\.stop) }
+
+    /// The drive from one stop to the next, or up to now.
+    struct Trip: Identifiable, Sendable {
+        var from: Stop?
+        var to: Stop?
+        var start: Date
+        var legs: [Entry]
+
+        var id: Date { legs[0].date }
+        var meters: Double { legs.reduce(0) { $0 + $1.meters } }
+        var customCents: Double? { legs.last?.customCents }
+
+        var times: String {
+            let start = (from?.left ?? start).formatted(date: .omitted, time: .shortened)
+            guard let to else { return "Since \(start)" }
+            return "\(start) – \((to.arrived ?? legs.last!.date).formatted(date: .omitted, time: .shortened))"
+        }
+
+        func contains(_ date: Date) -> Bool { legs.contains { $0.date == date } }
+    }
+
+    var trips: [Trip] {
+        var trips: [Trip] = []
+        var from: Stop?
+        var isOpen = false
+        var previous: Date?
+        for entry in entries {
+            if entry.method == Waypoint.Leg.start.rawValue {
+                isOpen = false
+            } else if isOpen {
+                trips[trips.count - 1].legs.append(entry)
+                trips[trips.count - 1].to = entry.stop
+            } else {
+                trips.append(Trip(from: from, to: entry.stop, start: previous ?? entry.date, legs: [entry]))
+                isOpen = true
+            }
+            if entry.stop != nil {
+                from = entry.stop
+                isOpen = false
+            }
+            previous = entry.date
+        }
+        return trips
+    }
+
+    /// The trip that is still going on, if there is one.
+    var openTrip: Trip? { trips.last.flatMap { $0.to == nil ? $0 : nil } }
 
     /// Text such as "12.3 mi".
     static func distance(_ meters: Double) -> String {
@@ -90,7 +139,8 @@ extension Waypoint {
         }
         return DayLog.Entry(
             date: date, latitude: latitude, longitude: longitude, meters: meters, method: legRaw,
-            path: path.isEmpty ? [fromLatitude, fromLongitude, latitude, longitude] : path, stop: stop
+            path: path.isEmpty ? [fromLatitude, fromLongitude, latitude, longitude] : path, stop: stop,
+            customCents: customCents
         )
     }
 }

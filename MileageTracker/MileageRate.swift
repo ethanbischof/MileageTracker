@@ -16,8 +16,14 @@ struct MileageRate: Hashable, Sendable {
         MileageRate(customCents: UserDefaults.standard.object(forKey: key) as? Double)
     }
 
-    /// Dollars for one day, in whole cents so that a month is the sum of its days.
+    /// Dollars in whole cents, so that a day is the sum of its trips and a month the sum of its days.
     func cost(meters: Double) -> Double { (DayLog.miles(meters) * cents).rounded() / 100 }
+
+    func cost(of trip: DayLog.Trip) -> Double {
+        MileageRate(customCents: trip.customCents ?? cents).cost(meters: trip.meters)
+    }
+
+    func cost(of day: DayLog) -> Double { day.trips.reduce(0) { $0 + cost(of: $1) } }
 
     /// Text such as "72.5¢".
     var text: String { cents.formatted(.number.precision(.fractionLength(0...2))) + "¢" }

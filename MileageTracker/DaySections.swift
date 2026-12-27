@@ -32,7 +32,7 @@ struct DaySections: View {
                 Label("Distance", systemImage: "car.fill")
             }
             .findsAddresses(for: waypoints.stops)
-            CostRow(days: [log.meters + liveMeters])
+            CostRow(days: [log], liveMeters: liveMeters)
             if let first = log.entries.first, let last = log.entries.last {
                 LabeledContent {
                     Text("\(first.date, format: .dateTime.hour().minute()) – \(last.date, format: .dateTime.hour().minute())")
@@ -47,6 +47,8 @@ struct DaySections: View {
                 Text("Finding road routes: \(pending) left. Distance is an estimate until then.")
             }
         }
+
+        TripsSection(log: log, waypoints: waypoints)
 
         if !log.stops.isEmpty {
             Section("Stops") {

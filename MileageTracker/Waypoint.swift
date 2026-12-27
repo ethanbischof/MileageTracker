@@ -31,6 +31,9 @@ final class Waypoint {
     var isEnd = false
     var address: String?
 
+    /// The user's own rate for the trip this drive is part of, in cents per mile.
+    var customCents: Double?
+
     /// The user trimmed this waypoint off the route. It is kept so it can be restored.
     var isTrimmed = false
     /// The previous waypoint is trimmed, so the drive from there doesn't count either.
@@ -48,6 +51,8 @@ final class Waypoint {
         meters = previous.map { location.distance(from: $0.location) } ?? 0
         path = []
         isLegTrimmed = previous?.isTrimmed ?? false
+        // A trip keeps its rate until the next stop.
+        if let previous, !previous.isStop(before: nil, now: location.timestamp) { customCents = previous.customCents }
     }
 
     var countsLeg: Bool { !isTrimmed && !isLegTrimmed }

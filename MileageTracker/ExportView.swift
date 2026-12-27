@@ -67,7 +67,7 @@ private struct ExportSections: View {
                 Label("Distance", systemImage: "car.fill")
             }
             .findsAddresses(for: stops)
-            CostRow(days: Array(waypoints.metersByDay.values))
+            CostRow(days: waypoints.dayLogs)
             RateLink()
         } footer: {
             if waypoints.isEmpty {

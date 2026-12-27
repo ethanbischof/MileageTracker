@@ -42,10 +42,12 @@ private extension MileageLog {
                     + " to \(last.date.formatted(date: .omitted, time: .shortened))"
             }
             summary.draw(at: CGPoint(x: 36, y: 72), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
-            "\(MileageRate.text(dollars: cost)) at \(rate.text) per mile"
+            let hasOwnRates = days.flatMap(\.trips).contains { $0.customCents != nil }
+            (MileageRate.text(dollars: cost) + (hasOwnRates ? ", rates vary by trip" : " at \(rate.text) per mile"))
                 .draw(at: CGPoint(x: 36, y: 94), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
             map.draw(in: mapFrame)
             if case .month = period { drawDays(in: context) }
+            drawTrips(in: context, page: page)
             drawStops(in: context, page: page)
         }
     }
@@ -64,9 +66,41 @@ private extension MileageLog {
             y += 20
         }
         for day in days {
-            drawRow(day.title, day.miles, cost(of: day), font: .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            drawRow(day.title, day.miles, rate.cost(of: day), font: .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         }
         drawRow("Total", miles, cost, font: .monospacedDigitSystemFont(ofSize: 12, weight: .bold))
+    }
+
+    func drawTrips(in context: UIGraphicsPDFRendererContext, page: CGRect) {
+        let body = UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        let bold = UIFont.boldSystemFont(ofSize: 12)
+        var y = page.maxY
+        func drawRow(_ label: String, _ values: [String], font: UIFont) {
+            label.draw(at: CGPoint(x: 36, y: y), withAttributes: [.font: font])
+            for (text, right) in zip(values, [330.0, 420, 510]) {
+                let width = text.size(withAttributes: [.font: font]).width
+                text.draw(at: CGPoint(x: right - width, y: y), withAttributes: [.font: font])
+            }
+            y += 20
+        }
+        for day in days where !day.trips.isEmpty {
+            for (index, trip) in day.trips.enumerated() {
+                let isNewPage = y + 50 > page.maxY - 36
+                if isNewPage {
+                    context.beginPage()
+                    "Trips".draw(at: CGPoint(x: 36, y: 36), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 18)])
+                    y = 72
+                    drawRow("Time", ["Miles", "Rate", "Cost"], font: bold)
+                }
+                if case .month = period, index == 0 || isNewPage {
+                    y += 6
+                    drawRow(day.title, [], font: bold)
+                }
+                drawRow(trip.times, [String(format: "%.1f", DayLog.miles(trip.meters)),
+                                     MileageRate(customCents: trip.customCents ?? rate.cents).text,
+                                     MileageRate.text(dollars: rate.cost(of: trip))], font: body)
+            }
+        }
     }
 
     func drawStops(in context: UIGraphicsPDFRendererContext, page: CGRect) {

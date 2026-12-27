@@ -20,7 +20,8 @@ Xcode 27 or later.
 - `method` in the CSV: `start` (tracking switched on, or the route
   was trimmed to start here), `road` (Apple Maps route),
   `straight` (no believable route), `pending` (route not fetched yet).
-- Costs use the current IRS business rate, or your own rate. The IRS rate is
+- Costs use the current IRS business rate, or your own rate, which can
+  also be set for a single trip. The IRS rate is
   set in `MileageRate.swift`.
 - The fix interval and movement threshold are at the top of `Tracker.swift`.
 

@@ -22,7 +22,7 @@ struct MonthView: View {
                 } label: {
                     Label("Distance", systemImage: "car.fill")
                 }
-                CostRow(days: Array(meters.values))
+                CostRow(days: waypoints.dayLogs)
                 LabeledContent {
                     Text(meters.values.count(where: { $0 > 0 }), format: .number)
                 } label: {

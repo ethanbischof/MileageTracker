@@ -36,19 +36,18 @@ struct MileageLog: Sendable {
 
     var entries: [DayLog.Entry] { days.flatMap(\.entries) }
     var miles: Double { days.reduce(0) { $0 + $1.miles } }
-    var cost: Double { days.reduce(0) { $0 + cost(of: $1) } }
-
-    func cost(of day: DayLog) -> Double { rate.cost(meters: day.meters) }
+    var cost: Double { days.reduce(0) { $0 + rate.cost(of: $1) } }
 
     var csv: String {
         var total = 0.0
-        var earlierCost = 0.0
+        var totalCost = 0.0
         let rows = days.flatMap { day in
-            var dayMeters = 0.0
-            defer { earlierCost += cost(of: day) }
+            let trips = day.trips
             return day.entries.map { entry in
                 total += entry.meters
-                dayMeters += entry.meters
+                // The cost is added where a trip ends.
+                let trip = trips.first { $0.contains(entry.date) }
+                if let trip, trip.legs.last?.date == entry.date { totalCost += rate.cost(of: trip) }
                 return [
                     DayLog.format(entry.date, "yyyy-MM-dd HH:mm:ss"),
                     String(format: "%.6f", entry.latitude),
@@ -59,8 +58,8 @@ struct MileageLog: Sendable {
                     entry.stop?.arrived.map { DayLog.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
                     entry.stop?.left.map { DayLog.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
                     entry.stop.map { "\"" + $0.address.replacingOccurrences(of: "\"", with: "\"\"") + "\"" } ?? "",
-                    String(format: "%.4f", rate.cents / 100),
-                    String(format: "%.2f", earlierCost + rate.cost(meters: dayMeters)),
+                    trip.map { String(format: "%.4f", ($0.customCents ?? rate.cents) / 100) } ?? "",
+                    String(format: "%.2f", totalCost),
                 ].joined(separator: ",")
             }
         }
