@@ -66,8 +66,12 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    /// Location is off for this app or the whole iPhone, so only Settings can turn it on.
+    var isDenied: Bool { authorization == .denied || authorization == .restricted }
+
     func set(_ newState: TrackingState) {
         guard newState != state, !(state == .off && newState == .paused) else { return }
+        if newState == .on, isDenied { return }
         if state == .on { finishDrive() }
         if state == .off { startedAt = .now }
         state = newState
@@ -215,7 +219,10 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         MainActor.assumeIsolated {
             authorization = self.manager.authorizationStatus
             isPrecise = self.manager.accuracyAuthorization == .fullAccuracy
-            if state == .on { startUpdates() }
+            if state == .on {
+                // Don't claim to be tracking without access, such as after Don't Allow.
+                if isDenied || authorization == .notDetermined { set(.off) } else { startUpdates() }
+            }
             updateWidget()
         }
     }

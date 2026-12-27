@@ -22,6 +22,7 @@ Xcode 27 or later.
 
 ## Help
 Email [ethan@ethan-it.com](mailto:ethan@ethan-it.com?subject=Mileage%20Help).
+See the [privacy policy](https://ethanbischof.github.io/MileageTracker/privacy.html).
 
 ## TestFlight
 Run the **TestFlight** workflow from the repository's Actions tab. It needs an

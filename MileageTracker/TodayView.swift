@@ -3,13 +3,15 @@ import SwiftUI
 struct TodayView: View {
     let tracker: Tracker
     @State private var today = Date.now
+    @State private var showsLocationAlert = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Toggle(isOn: Binding(get: { tracker.state != .off }, set: { tracker.set($0 ? .on : .off) })) {
+                    Toggle(isOn: Binding(get: { tracker.state != .off }, set: { $0 ? turnOn() : tracker.set(.off) })) {
                         Label("Track Mileage", systemImage: "location.fill")
                     }
                     switch tracker.state {
@@ -18,7 +20,7 @@ struct TodayView: View {
                     case .on:
                         Button("Pause Tracking", systemImage: "pause.fill") { tracker.set(.paused) }
                     case .paused:
-                        Button("Resume Tracking", systemImage: "play.fill") { tracker.set(.on) }
+                        Button("Resume Tracking", systemImage: "play.fill", action: turnOn)
                     }
                 } footer: {
                     switch tracker.state {
@@ -36,7 +38,11 @@ struct TodayView: View {
                             Label("Open Location Settings", systemImage: "gear")
                         }
                     } footer: {
-                        Text("For reliable tracking, set Location to Always and turn on Precise Location.")
+                        if tracker.isDenied {
+                            Text("Mileage needs access to your location to record drives.")
+                        } else {
+                            Text("For reliable tracking, set Location to Always and turn on Precise Location.")
+                        }
                     }
                 }
                 DaySections(day: today)
@@ -44,9 +50,18 @@ struct TodayView: View {
                     Link(destination: URL(string: "mailto:ethan@ethan-it.com?subject=Mileage%20Help")!) {
                         Label("Contact Support", systemImage: "envelope")
                     }
+                    Link(destination: URL(string: "https://ethanbischof.github.io/MileageTracker/privacy.html")!) {
+                        Label("Privacy Policy", systemImage: "hand.raised")
+                    }
                 }
             }
             .navigationTitle("Today")
+            .alert("Location Access Is Off", isPresented: $showsLocationAlert) {
+                Button("Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("To track mileage, allow Mileage to use your location in Settings.")
+            }
         }
         .onChange(of: scenePhase) {
             if scenePhase == .active { today = .now }
@@ -54,6 +69,11 @@ struct TodayView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             today = .now
         }
+    }
+
+    private func turnOn() {
+        tracker.set(.on)
+        showsLocationAlert = tracker.isDenied
     }
 
     private var needsPermission: Bool {
