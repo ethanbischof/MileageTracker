@@ -4,12 +4,16 @@ permissions: { contents: read }
 jobs:
   simulate:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { v: [baseline, granted, precise, nosig] } }
     steps:
       - uses: actions/checkout@v4
       - name: Build
         run: |
           mkdir -p /tmp/out
+          T=MileageTracker/Tracker.swift
+          if [ ${{ matrix.v }} = precise ]; then sed -i '' 's/idleAccuracy = kCLLocationAccuracyHundredMeters/idleAccuracy = kCLLocationAccuracyNearestTenMeters/' $T; fi
+          if [ ${{ matrix.v }} = nosig ]; then sed -i '' '/manager.startMonitoringSignificant/d' $T; fi
           ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 16 \(' | grep -oE '[0-9A-F-]{36}')
           echo "ID=$ID" >> $GITHUB_ENV
           xcrun simctl boot $ID
@@ -17,6 +21,7 @@ jobs:
           xcrun simctl bootstatus $ID
       - name: Drive
         run: |
+          if [ ${{ matrix.v }} = granted ]; then xcrun simctl install $ID dd/Build/Products/Debug-iphonesimulator/MileageTracker.app; xcrun simctl privacy $ID grant location-always com.example.MileageTracker; fi
           xcrun simctl location $ID run "Freeway Drive"
           xcodebuild test-without-building -project MileageTracker.xcodeproj -scheme SimTest -destination "id=$ID" -derivedDataPath dd -parallel-testing-enabled NO -only-testing:UITests 2>&1 | grep -E 'SIM |error:|Test Case|TEST|crash' 
       - name: Export
@@ -25,11 +30,11 @@ jobs:
       - name: Results
         if: always()
         run: |
-          cd /tmp/out; ls -l; cat export.csv || true
+          cd /tmp/out; ls -l; cat export.csv || true; sed "s/^/LOC /" loc.log
           find ~/Library/Logs/DiagnosticReports -name 'MileageTracker*' | head
           for f in *.png; do sips -Z 1100 -s format jpeg -s formatOptions 60 $f --out ${f%.png}.jpg >/dev/null; done
           sips -s format jpeg export.pdf --out export-pdf.jpg >/dev/null || true
           tar czf /tmp/r.tgz *.jpg export.* ; echo BEGIN64; base64 -b 1000 -i /tmp/r.tgz | sed 's/^/B64:/'; echo END64
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: results, path: /tmp/out }
+        with: { name: "results-${{ matrix.v }}", path: /tmp/out }

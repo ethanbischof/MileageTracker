@@ -16,7 +16,7 @@ final class DriveTest: XCTestCase {
         return true
     }
 
-    @MainActor func texts() -> [String] { app.staticTexts.allElementsBoundByIndex.map(\.label) }
+    @MainActor func texts() -> [String] { [app.debugDescription.components(separatedBy: "\n").filter { $0.contains("StaticText") }.compactMap { $0.components(separatedBy: "label: ").last }.joined(separator: " | ")] }
 
     @MainActor func testDrive() throws {
         continueAfterFailure = true
@@ -24,7 +24,7 @@ final class DriveTest: XCTestCase {
         XCTAssertTrue(app.buttons["Turn On"].waitForExistence(timeout: 20))
         shot("1-off")
         app.buttons["Turn On"].tap()
-        XCTAssertTrue(answer("Allow While Using App", wait: 15))
+        _ = answer("Allow While Using App", wait: 8)
         XCTAssertTrue(app.buttons["Turn Off"].waitForExistence(timeout: 5))
         _ = answer("Change to Always Allow", wait: 5)
         sleep(5); shot("2-on")
@@ -32,7 +32,7 @@ final class DriveTest: XCTestCase {
         XCUIDevice.shared.press(.home)
         _ = answer("Change to Always Allow", wait: 20)
         shot("3-background")
-        sleep(400)
+        sleep(170)
         print("SIM state before reopening: \(app.state.rawValue) (3 = running in background)")
         XCTAssertEqual(app.state, .runningBackground)
 
@@ -43,7 +43,7 @@ final class DriveTest: XCTestCase {
         XCTAssertEqual(pending.count, 0, "routes finished")
         print("SIM after drive: \(texts())"); shot("4-after-drive")
 
-        app.terminate(); app.launch()
+        sleep(15); app.terminate(); app.launch()
         XCTAssertTrue(app.buttons["Turn Off"].waitForExistence(timeout: 20), "still on after relaunch")
         sleep(3); print("SIM after relaunch: \(texts())")
         app.buttons["Turn Off"].tap()
@@ -51,7 +51,7 @@ final class DriveTest: XCTestCase {
         sleep(10); print("SIM after off: \(texts())"); shot("5-off-after")
         for kind in ["PDF", "CSV"] {
             app.buttons[kind].tap(); sleep(8); shot("6-share-\(kind)")
-            print("SIM share \(kind): \(app.buttons.allElementsBoundByIndex.map(\.label).prefix(15))")
+            print("SIM share \(kind): \(app.state.rawValue)")
             app.terminate(); app.launch(); sleep(3)
         }
     }

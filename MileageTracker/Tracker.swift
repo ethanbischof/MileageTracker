@@ -12,7 +12,7 @@ import SwiftData
 final class Tracker: NSObject, CLLocationManagerDelegate {
     static let shared = Tracker()
 
-    private static let interval: TimeInterval = 3 * 60
+    private static let interval: TimeInterval = 60
     private static let minimumMove: CLLocationDistance = 150
     private static let goodAccuracy: CLLocationAccuracy = 30
     private static let fixTimeout: TimeInterval = 30
@@ -140,6 +140,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     }
 
     private func save(_ location: CLLocation) {
+        simLog("SAVE")
         container.mainContext.insert(Stop(location, from: last))
         try? container.mainContext.save()
         last = location
@@ -149,11 +150,15 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         MainActor.assumeIsolated {
-            for location in locations { handle(location) }
+            for location in locations {
+                simLog("update age=\(Int(-location.timestamp.timeIntervalSinceNow)) acc=\(location.horizontalAccuracy) want=\(self.manager.desiredAccuracy) fixing=\(fixStarted != nil) moved=\(hasMoved(to: location)) usable=\(isUsable(location))")
+                handle(location)
+            }
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        simLog("ERROR \(error)")
         // Temporary failures such as tunnels; Core Location keeps trying.
     }
 
@@ -161,7 +166,14 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         MainActor.assumeIsolated {
             authorization = self.manager.authorizationStatus
             isPrecise = self.manager.accuracyAuthorization == .fullAccuracy
+            simLog("auth \(authorization.rawValue)")
             if isOn { startUpdates() }
         }
     }
+}
+
+func simLog(_ text: String) {
+    let line = Data("\(Date.now.formatted(date: .omitted, time: .standard)) \(text)\n".utf8)
+    let url = URL(filePath: "/tmp/out/loc.log")
+    if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(line); try? h.close() } else { try? line.write(to: url) }
 }
