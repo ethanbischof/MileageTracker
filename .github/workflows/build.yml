@@ -1,11 +1,11 @@
 name: Simulator test
-on: { push: { branches: [simulator-test-6] } }
+on: { push: { branches: [simulator-test-7] } }
 permissions: { contents: read }
 jobs:
   smoke:
     runs-on: xcode-27
     timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { t: [testDeny, testLog] } }
+    strategy: { fail-fast: false, matrix: { t: ["off", "blocked"] } }
     steps:
       - uses: actions/checkout@v5
       - run: |
@@ -15,7 +15,13 @@ jobs:
           xcodebuild build-for-testing -project MileageTracker.xcodeproj -scheme SimTest -destination "id=$ID" -derivedDataPath dd CODE_SIGN_IDENTITY=- -quiet
           xcrun simctl bootstatus $ID; xcrun simctl location $ID run "Freeway Drive"
           T="xcodebuild test-without-building -project MileageTracker.xcodeproj -scheme SimTest -destination id=$ID -derivedDataPath dd -parallel-testing-enabled NO"
-          for t in UITests/DriveTest/${{ matrix.t }} HostedTests; do $T -only-testing:$t 2>&1 | grep -E 'SIM |error:|Test Case|crash' || true; done
+          run() { $T -only-testing:HostedTests/ExportTest/$1 2>&1 | grep -E 'SIM |error:|Test Case|crash' || true; }
+          IF=$(route -n get default | awk '/interface/{print $2}')
+          up() { sudo ifconfig $IF up; sudo pfctl -d; } 2>/dev/null
+          trap up EXIT; (sleep 240; sudo ifconfig $IF up; sudo pfctl -d) >/dev/null 2>&1 &
+          if [ ${{ matrix.t }} = off ]; then sudo ifconfig $IF down; else printf 'pass quick on lo0 all\nblock return out quick all\n' | sudo pfctl -Ef - 2>/dev/null; fi
+          sleep 3; curl -sm 5 -o /dev/null https://www.apple.com && echo "SIM still online" || echo "SIM network is off"
+          run testA; up; sleep 25; curl -sm 10 -o /dev/null https://www.apple.com && echo "SIM network is back"; run testB
           find ~/Library/Logs/DiagnosticReports -name 'Mileage*'
-          cd /tmp/out; for f in *.png; do sips -Z 1300 -s format jpeg -s formatOptions 70 $f --out ${f%.png}.jpg >/dev/null; done
-          tar czf /tmp/r.tgz *.jpg; base64 -b 1000 -i /tmp/r.tgz | sed 's/^/B64:/'
+          cd /tmp/out; for f in none; do sips -Z 1300 -s format jpeg -s formatOptions 70 $f --out x >/dev/null 2>&1 || true; done
+          tar czf /tmp/r.tgz *.csv *.pdf; base64 -b 1000 -i /tmp/r.tgz | sed 's/^/B64:/'
