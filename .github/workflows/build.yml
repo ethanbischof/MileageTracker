@@ -23,7 +23,7 @@ jobs:
         if: always()
         run: |
           H=$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/MapKit.framework/Headers
-          cat $H/MKReverseGeocodingRequest.h $H/MKAddress.h $H/MKAddressRepresentations.h $H/MKMapItem.h $H/MKError.h
+          grep -B2 -A25 "MKErrorCode" $H/MKTypes.h || true
           cat > "$RUNNER_TEMP/p.swift" <<'S'
           import MapKit
           import Contacts

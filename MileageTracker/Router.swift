@@ -16,8 +16,8 @@ enum Router {
             if Task.isCancelled { return }
 
             let request = MKDirections.Request()
-            request.source = MKMapItem(placemark: MKPlacemark(coordinate: waypoint.fromCoordinate))
-            request.destination = MKMapItem(placemark: MKPlacemark(coordinate: waypoint.coordinate))
+            request.source = MKMapItem(location: CLLocation(latitude: waypoint.fromLatitude, longitude: waypoint.fromLongitude), address: nil)
+            request.destination = MKMapItem(location: waypoint.location, address: nil)
             request.transportType = .automobile
 
             do {
