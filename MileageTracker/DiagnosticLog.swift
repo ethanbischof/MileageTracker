@@ -8,7 +8,11 @@ enum DiagnosticLog {
     private static let maximumBytes = 1_000_000 // weeks of driving
     private static let url = URL.applicationSupportDirectory.appending(path: "Diagnostics.log")
 
+    /// The app's state isn't known until launching has finished.
+    private static var isLaunching = true
+
     static func start() {
+        Task { isLaunching = false }
         UIDevice.current.isBatteryMonitoringEnabled = true
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         // Keep the newer half once the log is full.
@@ -20,10 +24,14 @@ enum DiagnosticLog {
     }
 
     static func add(_ message: String) {
-        let app = switch UIApplication.shared.applicationState {
-        case .active: "open"
-        case .inactive: "inactive"
-        default: "background"
+        let app = if isLaunching {
+            "launching"
+        } else {
+            switch UIApplication.shared.applicationState {
+            case .active: "open"
+            case .inactive: "inactive"
+            default: "background"
+            }
         }
         let battery = Int((UIDevice.current.batteryLevel * 100).rounded())
         let line = Data("\(Date.now.formatted(.iso8601)) [\(app), battery \(battery)%] \(message)\n".utf8)
