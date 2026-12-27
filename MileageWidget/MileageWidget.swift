@@ -41,11 +41,16 @@ struct MileageWidgetView: View {
     let entry: Entry
 
     var body: some View {
-        let isOn = entry.status.isOn
+        let state = entry.status.state
         VStack(alignment: .leading) {
-            Label(isOn ? "Tracking" : "Off", systemImage: isOn ? "location.fill" : "location.slash")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            Group {
+                switch state {
+                case .off: Label("Off", systemImage: "location.slash").foregroundStyle(.secondary)
+                case .on: Label("Tracking", systemImage: "location.fill").foregroundStyle(.tint)
+                case .paused: Label("Paused", systemImage: "pause.fill").foregroundStyle(.orange)
+                }
+            }
+            .font(.subheadline.weight(.semibold))
             Spacer()
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(entry.status.miles(on: entry.date), format: .number.precision(.fractionLength(1)))
@@ -55,17 +60,32 @@ struct MileageWidgetView: View {
             }
             .lineLimit(1)
             Spacer()
-            if isOn || entry.status.canStartInBackground {
-                Button(intent: SetTrackingIntent(on: !isOn)) {
-                    Text(isOn ? "Stop" : "Start").frame(maxWidth: .infinity)
+            if entry.status.canStartInBackground {
+                HStack {
+                    switch state {
+                    case .off:
+                        button("Start", icon: "play.fill", sets: .on)
+                    case .on:
+                        button("Pause", icon: "pause.fill", sets: .paused).tint(.orange)
+                        button("Stop", icon: "stop.fill", sets: .off).tint(.red)
+                    case .paused:
+                        button("Resume", icon: "play.fill", sets: .on)
+                        button("Stop", icon: "stop.fill", sets: .off).tint(.red)
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(isOn ? .red : .accentColor)
+                .buttonStyle(.bordered)
+                .labelStyle(.iconOnly)
             } else {
                 // Without Always permission, iOS only lets tracking start from the app.
                 Text("Tap to Set Up").font(.footnote).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func button(_ title: LocalizedStringKey, icon: String, sets state: TrackingState) -> some View {
+        Button(intent: SetTrackingIntent(state)) {
+            Label(title, systemImage: icon).frame(maxWidth: .infinity)
+        }
     }
 }

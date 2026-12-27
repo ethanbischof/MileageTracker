@@ -47,6 +47,26 @@ private extension DayLog {
             }
             summary.draw(at: CGPoint(x: 36, y: 72), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
             map.draw(in: mapFrame)
+            drawStops(in: context, page: page)
+        }
+    }
+
+    func drawStops(in context: UIGraphicsPDFRendererContext, page: CGRect) {
+        let heading: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 18)]
+        let body: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 12)]
+        var y = page.maxY
+        for stop in stops {
+            let addressFrame = CGRect(x: 200, y: 0, width: page.width - 236, height: .greatestFiniteMagnitude)
+            let height = ceil(stop.address.boundingRect(with: addressFrame.size, options: .usesLineFragmentOrigin,
+                                                        attributes: body, context: nil).height)
+            if y + height > page.maxY - 36 {
+                context.beginPage()
+                "Stops".draw(at: CGPoint(x: 36, y: 36), withAttributes: heading)
+                y = 72
+            }
+            stop.times.draw(at: CGPoint(x: 36, y: y), withAttributes: body)
+            stop.address.draw(in: CGRect(x: 200, y: y, width: addressFrame.width, height: height), withAttributes: body)
+            y += height + 10
         }
     }
 
@@ -83,6 +103,14 @@ private extension DayLog {
                 path.move(to: snapshot.point(for: line[0]))
                 line.dropFirst().forEach { path.addLine(to: snapshot.point(for: $0)) }
                 path.stroke()
+            }
+            UIColor.white.setFill()
+            for entry in entries where entry.stop != nil {
+                let center = snapshot.point(for: CLLocationCoordinate2D(latitude: entry.latitude, longitude: entry.longitude))
+                let dot = UIBezierPath(arcCenter: center, radius: 5, startAngle: 0, endAngle: 2 * .pi, clockwise: true)
+                dot.lineWidth = 3
+                dot.fill()
+                dot.stroke()
             }
         }
     }

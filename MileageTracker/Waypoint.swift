@@ -3,9 +3,9 @@ import SwiftData
 
 /// One saved GPS fix, plus the drive that led to it from the previous fix.
 @Model
-final class Stop {
+final class Waypoint {
     enum Leg: String, Codable {
-        case start      // tracking was just switched on; nothing to measure
+        case start      // tracking was just started or resumed; nothing to measure
         case pending    // straight-line distance until a road route is fetched
         case road       // measured along Apple Maps' suggested route
         case straight   // no believable route; straight-line distance kept
@@ -14,6 +14,7 @@ final class Stop {
     var date: Date
     var latitude: Double
     var longitude: Double
+
     var fromDate: Date
     var fromLatitude: Double
     var fromLongitude: Double
@@ -22,16 +23,24 @@ final class Stop {
     /// Route shape as [lat, lon, lat, lon, ...]; empty unless `leg` is `.road`.
     var path: [Double]
 
-    init(_ location: CLLocation, from previous: CLLocation?) {
+    /// When the car got here, which can be a few minutes before the fix was saved.
+    var arrival: Date
+    /// When the car moved on, or nil if it hasn't yet.
+    var departure: Date?
+    /// Tracking was paused or turned off here.
+    var isEnd = false
+    var address: String?
+
+    init(_ location: CLLocation, arrival: Date, from previous: Waypoint?) {
         date = location.timestamp
         latitude = location.coordinate.latitude
         longitude = location.coordinate.longitude
-        let from = previous ?? location
-        fromDate = from.timestamp
-        fromLatitude = from.coordinate.latitude
-        fromLongitude = from.coordinate.longitude
+        self.arrival = arrival
+        fromDate = previous?.date ?? location.timestamp
+        fromLatitude = previous?.latitude ?? location.coordinate.latitude
+        fromLongitude = previous?.longitude ?? location.coordinate.longitude
         legRaw = (previous == nil ? Leg.start : .pending).rawValue
-        meters = previous.map { location.distance(from: $0) } ?? 0
+        meters = previous.map { location.distance(from: $0.location) } ?? 0
         path = []
     }
 
@@ -49,7 +58,12 @@ final class Stop {
     }
 
     var location: CLLocation {
-        CLLocation(coordinate: coordinate, altitude: 0, horizontalAccuracy: 0,
-                   verticalAccuracy: -1, timestamp: date)
+        CLLocation(latitude: latitude, longitude: longitude)
+    }
+
+    /// Where tracking started or ended, or where the car stayed for a few minutes.
+    func isStop(before next: Waypoint?, now: Date = .now) -> Bool {
+        if leg == .start || isEnd { return true }
+        return (departure ?? next?.date ?? now).timeIntervalSince(arrival) >= 3 * 60
     }
 }

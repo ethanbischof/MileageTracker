@@ -33,14 +33,25 @@ private struct TodayView: View {
         NavigationStack {
             List {
                 Section {
-                    Toggle(isOn: Binding(get: { tracker.isOn }, set: tracker.setOn)) {
+                    Toggle(isOn: Binding(get: { tracker.state != .off }, set: { tracker.set($0 ? .on : .off) })) {
                         Label("Track Mileage", systemImage: "location.fill")
                     }
+                    switch tracker.state {
+                    case .off:
+                        EmptyView()
+                    case .on:
+                        Button("Pause Tracking", systemImage: "pause.fill") { tracker.set(.paused) }
+                    case .paused:
+                        Button("Resume Tracking", systemImage: "play.fill") { tracker.set(.on) }
+                    }
                 } footer: {
-                    if tracker.isOn {
-                        Text("On since \(tracker.startedAt, format: .dateTime.hour().minute()).")
-                    } else {
+                    switch tracker.state {
+                    case .off:
                         Text("Turn on when you start driving. Tracking continues in the background.")
+                    case .on:
+                        Text("On since \(tracker.startedAt, format: .dateTime.hour().minute()).")
+                    case .paused:
+                        Text("Paused. Miles aren’t being counted.")
                     }
                 }
                 if needsPermission {
@@ -71,18 +82,18 @@ private struct TodayView: View {
 }
 
 private struct HistoryView: View {
-    @Query(HistoryView.allStops) private var stops: [Stop]
+    @Query(HistoryView.allWaypoints) private var waypoints: [Waypoint]
 
     /// Leaves out the route shapes, which would be a lot to load for every day.
-    private static var allStops: FetchDescriptor<Stop> {
-        var descriptor = FetchDescriptor<Stop>(sortBy: [SortDescriptor(\.date, order: .reverse)])
+    private static var allWaypoints: FetchDescriptor<Waypoint> {
+        var descriptor = FetchDescriptor<Waypoint>(sortBy: [SortDescriptor(\.date, order: .reverse)])
         descriptor.propertiesToFetch = [\.date, \.meters]
         return descriptor
     }
 
     var body: some View {
         let calendar = Calendar.current
-        let days = Dictionary(grouping: stops) { calendar.startOfDay(for: $0.date) }
+        let days = Dictionary(grouping: waypoints) { calendar.startOfDay(for: $0.date) }
             .mapValues { $0.reduce(0) { $0 + $1.meters } }
         let months = Dictionary(grouping: days.keys) { calendar.dateInterval(of: .month, for: $0)!.start }
 
@@ -109,7 +120,7 @@ private struct HistoryView: View {
                 }
             }
             .overlay {
-                if stops.isEmpty {
+                if waypoints.isEmpty {
                     ContentUnavailableView("No Drives", systemImage: "car",
                                            description: Text("Days you track will appear here."))
                 }
@@ -125,18 +136,20 @@ private struct HistoryView: View {
 
 private struct DaySections: View {
     private let day: Date
-    @Query private var stops: [Stop]
+    @Query private var waypoints: [Waypoint]
+    @Environment(\.scenePhase) private var scenePhase
 
     init(day: Date) {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
         self.day = day
-        _stops = Query(filter: #Predicate<Stop> { $0.date >= start && $0.date < end }, sort: \.date)
+        _waypoints = Query(filter: #Predicate<Waypoint> { $0.date >= start && $0.date < end }, sort: \.date)
     }
 
     var body: some View {
-        let log = DayLog(day: day, entries: stops.map(\.entry))
-        let pending = stops.count(where: { $0.leg == .pending })
+        let entries = zip(waypoints, waypoints.dropFirst().map(Optional.some) + [nil]).map { $0.entry(before: $1) }
+        let log = DayLog(day: day, entries: entries)
+        let pending = waypoints.count(where: { $0.leg == .pending })
 
         Section {
             LabeledContent {
@@ -144,7 +157,14 @@ private struct DaySections: View {
             } label: {
                 Label("Distance", systemImage: "car.fill")
             }
-            if let first = stops.first, let last = stops.last {
+            .task(id: "\(scenePhase) \(log.stops.count)") {
+                while scenePhase == .active, !Task.isCancelled {
+                    let next = waypoints.dropFirst().map(Optional.some) + [nil]
+                    await Router.fillAddresses(for: zip(waypoints, next).filter { $0.isStop(before: $1) }.map(\.0))
+                    try? await Task.sleep(for: .seconds(30))
+                }
+            }
+            if let first = waypoints.first, let last = waypoints.last {
                 LabeledContent {
                     Text("\(first.date, format: .dateTime.hour().minute()) – \(last.date, format: .dateTime.hour().minute())")
                 } label: {
@@ -159,6 +179,21 @@ private struct DaySections: View {
             }
         }
 
+        if !log.stops.isEmpty {
+            Section("Stops") {
+                ForEach(Array(log.stops.enumerated()), id: \.offset) { _, stop in
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text(stop.address.isEmpty ? "Finding Address…" : stop.address)
+                            Text(stop.times).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "mappin.and.ellipse")
+                    }
+                }
+            }
+        }
+
         Section("Export") {
             ShareLink(item: PDFExport(log: log), preview: SharePreview(log.fileName + ".pdf")) {
                 Label("PDF with Map", systemImage: "map")
@@ -167,15 +202,24 @@ private struct DaySections: View {
                 Label("CSV Spreadsheet", systemImage: "tablecells")
             }
         }
-        .disabled(stops.isEmpty)
+        .disabled(waypoints.isEmpty)
     }
 }
 
-private extension Stop {
-    var entry: DayLog.Entry {
-        DayLog.Entry(
+extension Waypoint {
+    func entry(before next: Waypoint?) -> DayLog.Entry {
+        var stop: DayLog.Stop?
+        if isStop(before: next) {
+            stop = DayLog.Stop(
+                // A drive's first stop has no arrival and its last has no departure.
+                arrived: leg == .start && (departure != nil || next != nil) && !isEnd ? nil : arrival,
+                left: isEnd ? nil : departure ?? next?.date,
+                address: address ?? ""
+            )
+        }
+        return DayLog.Entry(
             date: date, latitude: latitude, longitude: longitude, meters: meters, method: legRaw,
-            path: path.isEmpty ? [fromLatitude, fromLongitude, latitude, longitude] : path
+            path: path.isEmpty ? [fromLatitude, fromLongitude, latitude, longitude] : path, stop: stop
         )
     }
 }

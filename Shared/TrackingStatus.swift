@@ -1,9 +1,21 @@
+import AppIntents
 import Foundation
+
+enum TrackingState: String, Codable, AppEnum {
+    case off, on, paused
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tracking State"
+    static let caseDisplayRepresentations: [TrackingState: DisplayRepresentation] = [
+        .off: "Off", .on: "On", .paused: "Paused",
+    ]
+}
 
 /// What the app and the widget both need to know, kept in their shared App Group.
 struct TrackingStatus: Codable, Equatable {
-    var isOn = false
+    var state = TrackingState.off
     var startedAt = Date.distantPast
+    /// Later than `startedAt` if tracking was paused in between.
+    var resumedAt = Date.distantPast
     /// Whether tracking can start without opening the app.
     var canStartInBackground = false
     var milesDate = Date.distantPast

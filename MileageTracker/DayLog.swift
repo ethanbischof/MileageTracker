@@ -10,6 +10,25 @@ struct DayLog: Sendable {
         var method: String
         /// Line to draw for this leg, as [lat, lon, lat, lon, ...].
         var path: [Double]
+        /// Set only where the car stopped, or where tracking started or ended.
+        var stop: Stop?
+    }
+
+    struct Stop: Sendable {
+        var arrived: Date?
+        var left: Date?
+        var address: String
+
+        var times: String {
+            let arrived = arrived?.formatted(date: .omitted, time: .shortened)
+            let left = left?.formatted(date: .omitted, time: .shortened)
+            return switch (arrived, left) {
+            case let (arrived?, left?): "\(arrived) – \(left)"
+            case let (arrived?, nil): "Arrived \(arrived)"
+            case let (nil, left?): "Left \(left)"
+            case (nil, nil): ""
+            }
+        }
     }
 
     var day: Date
@@ -18,6 +37,8 @@ struct DayLog: Sendable {
     var meters: Double { entries.reduce(0) { $0 + $1.meters } }
     var miles: Double { Self.miles(meters) }
     var fileName: String { "Mileage " + Self.format(day, "yyyy-MM-dd") }
+
+    var stops: [Stop] { entries.compactMap(\.stop) }
 
     var csv: String {
         var total = 0.0
@@ -30,9 +51,12 @@ struct DayLog: Sendable {
                 String(format: "%.2f", Self.miles(entry.meters)),
                 String(format: "%.2f", Self.miles(total)),
                 entry.method,
+                entry.stop?.arrived.map { Self.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
+                entry.stop?.left.map { Self.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
+                entry.stop.map { "\"" + $0.address.replacingOccurrences(of: "\"", with: "\"\"") + "\"" } ?? "",
             ].joined(separator: ",")
         }
-        return (["time,latitude,longitude,leg_miles,total_miles,method"] + rows)
+        return (["time,latitude,longitude,leg_miles,total_miles,method,arrived,left,address"] + rows)
             .joined(separator: "\r\n") + "\r\n"
     }
 
