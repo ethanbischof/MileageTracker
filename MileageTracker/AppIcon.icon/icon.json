@@ -1,7 +1,4 @@
 {
-  "features": [
-    "refractivity"
-  ],
   "fill": {
     "linear-gradient": [
       "display-p3:0.25,0.66,1.0,1",
@@ -35,11 +32,6 @@
       "translucency": {
         "enabled": true,
         "value": 0.5
-      },
-      "refractivity": {
-        "enabled": true,
-        "depth": 0.5,
-        "strength": -0.05
       }
     },
     {
