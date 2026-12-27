@@ -5,19 +5,25 @@ struct DaySections: View {
     private let day: Date
     /// The drive since the last saved fix, if it's still going on.
     private let liveMeters: Double
+    private let showsMap: Bool
     @Query private var waypoints: [Waypoint]
 
-    init(day: Date, liveMeters: Double = 0) {
+    init(day: Date, liveMeters: Double = 0, showsMap: Bool = false) {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
         self.day = day
         self.liveMeters = liveMeters
+        self.showsMap = showsMap
         _waypoints = Query(filter: #Predicate<Waypoint> { $0.date >= start && $0.date < end }, sort: \.date)
     }
 
     var body: some View {
         let log = DayLog(day: day, waypoints: waypoints)
         let pending = waypoints.count(where: { $0.leg == .pending && $0.countsLeg })
+
+        if showsMap, !log.entries.isEmpty {
+            RouteMapSection(title: day.formatted(.dateTime.month().day().year()), waypoints: waypoints)
+        }
 
         Section {
             LabeledContent {

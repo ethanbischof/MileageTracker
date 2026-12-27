@@ -1,4 +1,3 @@
-import MapKit
 import SwiftData
 import SwiftUI
 
@@ -34,7 +33,7 @@ private struct TrimView: View {
         NavigationStack {
             List {
                 Section {
-                    map
+                    RouteMap(legs: trim.countedLegs, first: trim.kept.first, last: trim.kept.last)
                         .frame(height: 260)
                         .listRowInsets(EdgeInsets())
                 }
@@ -65,18 +64,6 @@ private struct TrimView: View {
         }
     }
 
-    private var map: some View {
-        Map(interactionModes: []) {
-            ForEach(trim.countedLegs) { waypoint in
-                MapPolyline(coordinates: waypoint.line).stroke(.blue, lineWidth: 4)
-            }
-            if let first = trim.kept.first, let last = trim.kept.last {
-                Marker("Start", systemImage: "flag.fill", coordinate: first.coordinate).tint(.green)
-                Marker("End", systemImage: "flag.checkered", coordinate: last.coordinate).tint(.red)
-            }
-        }
-    }
-
     private func picker(_ title: LocalizedStringKey, selection: Binding<Date>, choices: [Waypoint]) -> some View {
         Picker(title, selection: selection) {
             ForEach(choices) { waypoint in
@@ -98,14 +85,5 @@ private struct TrimView: View {
         try? context.save()
         Tracker.shared.updateWidget()
         dismiss()
-    }
-}
-
-private extension Waypoint {
-    var line: [CLLocationCoordinate2D] {
-        guard !path.isEmpty else { return [fromCoordinate, coordinate] }
-        return stride(from: 0, to: path.count - 1, by: 2).map {
-            CLLocationCoordinate2D(latitude: path[$0], longitude: path[$0 + 1])
-        }
     }
 }

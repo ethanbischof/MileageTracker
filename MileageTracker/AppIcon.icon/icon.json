@@ -1,66 +1,70 @@
 {
-  "features" : [
+  "features": [
     "refractivity"
   ],
-  "fill" : {
-    "linear-gradient" : [
-      "display-p3:0.27760,0.32796,0.48372,1.00000",
-      "display-p3:0.38951,0.49623,0.76250,1.00000"
-    ]
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.25,0.66,1.0,1",
+      "display-p3:0.03,0.33,0.93,1"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.5,
+        "y": 0
+      },
+      "stop": {
+        "x": 0.5,
+        "y": 1
+      }
+    }
   },
-  "groups" : [
+  "groups": [
     {
-      "blur-material" : null,
-      "layers" : [
+      "layers": [
         {
-          "glass" : true,
-          "image-name" : "Car.svg",
-          "name" : "Car",
-          "position" : {
-            "scale" : 6.68,
-            "translation-in-points" : [
-              281.6116400000001,
-              0
-            ]
-          }
-        },
-        {
-          "blend-mode" : "normal",
-          "fill" : "automatic",
-          "glass" : true,
-          "hidden" : false,
-          "image-name" : "Route.svg",
-          "name" : "Route",
-          "opacity" : 0.33,
-          "position" : {
-            "scale" : 6.92,
-            "translation-in-points" : [
-              0,
-              0
-            ]
-          }
+          "glass": true,
+          "image-name": "Pin.svg",
+          "name": "Pin"
         }
       ],
-      "lighting" : "individual",
-      "refractivity" : {
-        "depth" : 0.4868359375,
-        "enabled" : true,
-        "strength" : -0.0491015625
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
       },
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
       },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.3
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.5,
+        "strength": -0.05
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "Road.svg",
+          "name": "Road"
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
       }
     }
   ],
-  "supported-platforms" : {
-    "circles" : [
+  "supported-platforms": {
+    "circles": [
       "watchOS"
     ],
-    "squares" : "shared"
+    "squares": "shared"
   }
 }

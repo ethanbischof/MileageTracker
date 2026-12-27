@@ -46,7 +46,7 @@ struct HistoryView: View {
                 MonthView(month: period.interval.start)
             }
             .navigationDestination(for: Date.self) { day in
-                List { DaySections(day: day) }
+                List { DaySections(day: day, showsMap: true) }
                     .navigationTitle(Text(day, format: .dateTime.month().day().year()))
             }
         }
