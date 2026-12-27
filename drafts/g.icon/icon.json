@@ -23,23 +23,23 @@
       "layers": [
         {
           "glass": true,
-          "image-name": "Car.svg",
-          "name": "Car"
+          "image-name": "Pin.svg",
+          "name": "Pin"
         }
       ],
       "lighting": "individual",
       "shadow": {
-        "kind": "layer-color",
+        "kind": "neutral",
         "opacity": 0.5
       },
       "translucency": {
         "enabled": true,
-        "value": 0.4
+        "value": 0.6
       },
       "refractivity": {
         "enabled": true,
-        "depth": 0.6,
-        "strength": 0.6
+        "depth": 0.7,
+        "strength": -0.8
       }
     },
     {
