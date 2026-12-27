@@ -4,7 +4,6 @@ import SwiftUI
 struct DaySections: View {
     private let day: Date
     @Query private var waypoints: [Waypoint]
-    @Environment(\.scenePhase) private var scenePhase
 
     init(day: Date) {
         let start = Calendar.current.startOfDay(for: day)
@@ -14,8 +13,7 @@ struct DaySections: View {
     }
 
     var body: some View {
-        let entries = zip(waypoints, waypoints.dropFirst().map(Optional.some) + [nil]).map { $0.entry(before: $1) }
-        let log = DayLog(day: day, entries: entries)
+        let log = waypoints.dayLogs.first ?? DayLog(day: day, entries: [])
         let pending = waypoints.count(where: { $0.leg == .pending })
 
         Section {
@@ -24,13 +22,7 @@ struct DaySections: View {
             } label: {
                 Label("Distance", systemImage: "car.fill")
             }
-            .task(id: "\(scenePhase) \(log.stops.count)") {
-                while scenePhase == .active, !Task.isCancelled {
-                    let next = waypoints.dropFirst().map(Optional.some) + [nil]
-                    await Router.fillAddresses(for: zip(waypoints, next).filter { $0.isStop(before: $1) }.map(\.0))
-                    try? await Task.sleep(for: .seconds(30))
-                }
-            }
+            .findsAddresses(for: waypoints.stops)
             if let first = waypoints.first, let last = waypoints.last {
                 LabeledContent {
                     Text("\(first.date, format: .dateTime.hour().minute()) – \(last.date, format: .dateTime.hour().minute())")
@@ -57,17 +49,6 @@ struct DaySections: View {
                     } icon: {
                         Image(systemName: "mappin.and.ellipse")
                     }
-                }
-            }
-        }
-
-        if !waypoints.isEmpty {
-            Section("Export") {
-                ShareLink(item: PDFExport(log: log), preview: SharePreview(log.fileName + ".pdf")) {
-                    Label("PDF with Map", systemImage: "map")
-                }
-                ShareLink(item: CSVExport(log: log), preview: SharePreview(log.fileName + ".csv")) {
-                    Label("CSV Spreadsheet", systemImage: "tablecells")
                 }
             }
         }

@@ -1,8 +1,8 @@
 # Mileage Tracker
 
 One on/off button. Saves a GPS fix about every 3 minutes while moving, then
-fills in the roads between fixes with Apple Maps. Exports a day as CSV, or as a
-PDF with a map. Apple frameworks only; needs iOS 17 and Xcode 16 or later.
+fills in the roads between fixes with Apple Maps. Exports a day or month as
+CSV, or as a PDF with a map. Apple frameworks only; needs iOS 17 and Xcode 16 or later.
 
 ## Install
 1. Open `MileageTracker.xcodeproj` in Xcode.
@@ -17,6 +17,9 @@ PDF with a map. Apple frameworks only; needs iOS 17 and Xcode 16 or later.
 - `method` in the CSV: `start` (tracking switched on), `road` (Apple Maps route),
   `straight` (no believable route), `pending` (route not fetched yet).
 - The fix interval and movement threshold are at the top of `Tracker.swift`.
+
+## Help
+Email [ethan@ethan-it.com](mailto:ethan@ethan-it.com?subject=Mileage%20Help).
 
 ## TestFlight
 Run the **TestFlight** workflow from the repository's Actions tab. It needs an
