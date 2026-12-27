@@ -62,13 +62,14 @@ private extension MKMapItem {
     var streetCityState: String? {
         guard let cityState = addressRepresentations?.cityWithContext(.short), !cityState.isEmpty else { return nil }
         var parts = (address?.shortAddress ?? "").components(separatedBy: ", ")
-        let city = parts.removeLast()
-        let street = parts.joined(separator: ", ")
-        let state = cityState.components(separatedBy: ", ").last
-        // Without a street, MapKit puts the name of the area or its ZIP code there.
-        let isStreet = street != city && address?.fullAddress.contains(street + ", ") == true
-        return [isStreet ? street : nil, city, state == city ? nil : state]
-            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        let city = parts.removeLast().trimmingCharacters(in: .whitespaces)
+        guard let cityRange = cityState.range(of: city, options: .backwards) else { return cityState }
+        let state = cityState[cityRange.upperBound...].trimmingCharacters(in: [",", " "])
+
+        // Without a street, MapKit can put the city or a bare ZIP code there.
+        var street = parts.joined(separator: ", ")
+        if street == city || !", \(address?.fullAddress ?? "")".contains(", \(street), ") { street = "" }
+        return [street, city, state].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
