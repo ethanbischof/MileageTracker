@@ -46,7 +46,10 @@ build = nil
   sleep 60
 end
 abort "::error::The build is still processing after an hour" unless build
-exit puts("Dry run: build found") if ENV["DRY_RUN"]
+if ENV["DRY_RUN"]
+  puts "Dry run: build found"
+  exit
+end
 
 notes = { whatsNew: "Monthly update, so the app keeps working. Install it over the version you have to keep your drives." }
 existing = api(:Get, "builds/#{build["id"]}/betaBuildLocalizations")
