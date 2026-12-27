@@ -19,6 +19,11 @@ jobs:
           xcodebuild archive -project MileageTracker.xcodeproj -scheme MileageTracker \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO -quiet
+          # Record the App Group entitlement so the export step keeps it.
+          APP="$RUNNER_TEMP/app.xcarchive/Products/Applications/MileageTracker.app"
+          for bundle in "$APP/PlugIns/MileageWidget.appex" "$APP"; do
+            codesign --force --sign - --entitlements Config/AppGroup.entitlements "$bundle"
+          done
       # Apple signs the app during export, so no certificate is stored here.
       - name: Sign and upload
         env:

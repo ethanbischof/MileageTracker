@@ -1,6 +1,8 @@
 import CoreLocation
 import Observation
 import SwiftData
+import UIKit
+import WidgetKit
 
 /// Saves one accurate GPS fix every few minutes while moving.
 ///
@@ -19,7 +21,8 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     private static let idleAccuracy = kCLLocationAccuracyHundredMeters
 
     let container: ModelContainer
-    private(set) var isOn = UserDefaults.standard.bool(forKey: "isOn")
+    private(set) var isOn = TrackingStatus.saved.isOn
+    private(set) var startedAt = TrackingStatus.saved.startedAt
     private(set) var authorization: CLAuthorizationStatus
     private(set) var isPrecise: Bool
 
@@ -27,6 +30,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var last: CLLocation?
     @ObservationIgnored private var fixStarted: Date?
     @ObservationIgnored private var bestFix: CLLocation?
+    @ObservationIgnored private var widgetRefreshed = Date.distantPast
 
     private override init() {
         do {
@@ -55,17 +59,14 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    private var startedAt: Date {
-        Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "startedAt"))
-    }
-
-    func toggle() {
-        isOn ? stop() : start()
+    func setOn(_ on: Bool) {
+        guard on != isOn else { return }
+        on ? start() : stop()
+        updateWidget()
     }
 
     private func start() {
-        UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "startedAt")
-        UserDefaults.standard.set(true, forKey: "isOn")
+        startedAt = .now
         isOn = true
         last = nil
         if authorization == .notDetermined { manager.requestAlwaysAuthorization() }
@@ -79,7 +80,6 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
             .max { $0.timestamp < $1.timestamp }
         if let recent, hasMoved(to: recent) { save(recent) }
 
-        UserDefaults.standard.set(false, forKey: "isOn")
         isOn = false
         endFix()
         manager.stopUpdatingLocation()
@@ -91,6 +91,30 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         manager.startUpdatingLocation()
         // Lets iOS relaunch the app if it was closed to free up memory.
         manager.startMonitoringSignificantLocationChanges()
+    }
+
+    // MARK: Widget
+
+    /// Saves the current status for the widget and refreshes it if needed.
+    func updateWidget() {
+        let today = Calendar.current.startOfDay(for: .now)
+        let stops = (try? container.mainContext.fetch(
+            FetchDescriptor<Stop>(predicate: #Predicate { $0.date >= today }))) ?? []
+        let old = TrackingStatus.saved
+        let new = TrackingStatus(isOn: isOn, startedAt: startedAt,
+                                 canStartInBackground: authorization == .authorizedAlways,
+                                 milesDate: today, miles: stops.reduce(0) { $0 + $1.meters } / 1609.344)
+        guard new != old else { return }
+        TrackingStatus.saved = new
+
+        // iOS limits widget refreshes per day, so new miles alone only refresh it
+        // every 15 minutes while the app is in the background.
+        let urgent = new.isOn != old.isOn || new.canStartInBackground != old.canStartInBackground
+            || UIApplication.shared.applicationState == .active
+        if urgent || Date.now.timeIntervalSince(widgetRefreshed) > 15 * 60 {
+            widgetRefreshed = .now
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     // MARK: Fixes
@@ -143,6 +167,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         container.mainContext.insert(Stop(location, from: last))
         try? container.mainContext.save()
         last = location
+        updateWidget()
     }
 
     // MARK: CLLocationManagerDelegate (called on the main thread)
@@ -162,6 +187,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
             authorization = self.manager.authorizationStatus
             isPrecise = self.manager.accuracyAuthorization == .fullAccuracy
             if isOn { startUpdates() }
+            updateWidget()
         }
     }
 }
