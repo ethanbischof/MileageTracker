@@ -1,5 +1,9 @@
 name: TestFlight
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  # TestFlight builds expire after 90 days, so send out a fresh one every month.
+  schedule:
+    - cron: '23 19 3 * *'
 permissions:
   contents: read
 concurrency: testflight
@@ -45,3 +49,29 @@ jobs:
             -exportOptionsPlist "$OPTIONS" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+
+  # Only the monthly build goes to external testers by itself.
+  distribute:
+    needs: upload
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - run: ruby .github/distribute.rb
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUILD_NUMBER: ${{ github.run_number }}
+
+  # GitHub turns off schedules after 60 days without commits; this restarts the count.
+  keep-schedule:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow enable testflight.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

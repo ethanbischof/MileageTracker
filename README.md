@@ -30,7 +30,9 @@ Email [ethan@ethan-it.com](mailto:ethan@ethan-it.com?subject=Mileage%20Help).
 See the [privacy policy](https://ethanbischof.github.io/MileageTracker/privacy.html).
 
 ## TestFlight
-Run the **TestFlight** workflow from the repository's Actions tab. It needs an
+The **TestFlight** workflow uploads the app on the 3rd of every month, because
+builds expire after 90 days, and sends it to external testers. To upload at any
+other time, run it from the repository's Actions tab. It needs an
 app record in App Store Connect for `com.ethanbischof.MileageTracker`, and these
 Actions secrets:
 
