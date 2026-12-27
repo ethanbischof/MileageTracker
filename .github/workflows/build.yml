@@ -19,30 +19,3 @@ jobs:
           APP=build/Build/Products/Debug-iphoneos/MileageTracker.app
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist
           ls $APP/AppIcon*.png
-      - name: Probe (temporary)
-        if: always()
-        run: |
-          { echo 'import MapKit'; echo 'import Contacts'
-            sed -n '/^private extension MKMapItem/,/^}/p' MileageTracker/Router.swift
-            cat <<'S'
-          let points = [(-90.0, 0.0), (90.0, 0.0), (-75.0, 90.0), (0.0, -160.0), (-50.0, -120.0), (200.0, 0.0), (37.3349, -122.0090), (40.7580, -73.9855), (34.0195, -118.4912), (44.4280, -110.5885), (51.5007, -0.1246), (0.0, -30.0), (38.5, -117.2), (41.5000, -99.6000), (32.0000, -104.5000), (39.0458, -94.5833), (38.9072, -77.0369), (48.8584, 2.2945), (43.6532, -79.3832), (43.6629, -79.3957), (35.6812, 139.7671)]
-          var same = 0
-          for (a, b) in points {
-            let l = CLLocation(latitude: a, longitude: b)
-            var old = "?", new = "?", raw = ""
-            do { let p = try await CLGeocoder().reverseGeocodeLocation(l).first
-              let parts = [p?.postalAddress?.street ?? p?.name, p?.locality, p?.administrativeArea].compactMap { $0 }.filter { !$0.isEmpty }
-              old = parts.isEmpty ? "COORDS" : parts.joined(separator: ", ")
-            } catch { old = "\((error as NSError).domain) \((error as NSError).code)" }
-            do { let m = try await MKReverseGeocodingRequest(location: l)?.mapItems.first
-              new = m?.streetCityState ?? "COORDS"
-              raw = "\(m?.name ?? "-") | \(m?.address?.shortAddress ?? "-") | \(m?.address?.fullAddress ?? "-") | \(m?.addressRepresentations?.cityWithContext(.short) ?? "-")"
-            } catch { new = "\((error as NSError).domain) \((error as NSError).code)" }
-            if old == new { same += 1 }
-            print(old == new ? "SAME" : "DIFF", a, b, "\n  old:", old, "\n  new:", new, "\n  raw:", raw)
-            try await Task.sleep(for: .seconds(1))
-          }
-          print(same, "of", points.count)
-          S
-          } > "$RUNNER_TEMP/p.swift"
-          perl -e 'alarm 240; exec @ARGV' swift "$RUNNER_TEMP/p.swift"
