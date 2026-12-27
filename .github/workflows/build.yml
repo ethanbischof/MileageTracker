@@ -11,3 +11,6 @@ jobs:
           T="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"; ls "$T"; "$T" --version || true; mkdir -p o
           for i in drafts/*.icon; do n=$(basename $i .icon); for r in Default Dark TintedDark ClearLight; do "$T" $i --export-image --output-file o/$n-$r.png --platform iOS --rendition $r --width 512 --height 512 --scale 1 2>&1 | sed 's/^/ICT /' | head -c 600; done; done
           ls o; tar czf r.tgz o; base64 -b 1000 -i r.tgz | sed 's/^/B64:/'
+      - run: |
+          D="$(xcode-select -p)/../Applications/Icon Composer.app"; defaults read "$D/Contents/Info" CFBundleShortVersionString | sed 's/^/ICT version /'
+          for f in $(find "$D" -type f -perm +111 | tr ' ' '?'); do strings -a $f | grep -iE "refract" | sort -u | head -40 | sed "s|^|ICT $(basename $f): |"; done

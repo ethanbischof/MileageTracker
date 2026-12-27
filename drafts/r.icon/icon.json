@@ -37,9 +37,7 @@
         "value": 0.5
       },
       "refractivity": {
-        "enabled": true,
-        "depth": 0.35,
-        "strength": 0.3
+        "enabled": true
       }
     },
     {
