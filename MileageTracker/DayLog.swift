@@ -75,15 +75,31 @@ struct DayLog: Sendable {
     }
 }
 
+extension DayLog {
+    /// Takes all of a day's waypoints in order, and leaves out the trimmed ones.
+    init(day: Date, waypoints: [Waypoint]) {
+        let next = waypoints.dropFirst().map(Optional.some) + [nil]
+        self.init(day: day, entries: zip(waypoints, next).filter { !$0.0.isTrimmed }.map { $0.entry(before: $1) })
+    }
+}
+
 extension Waypoint {
     func entry(before next: Waypoint?) -> DayLog.Entry {
         var stop: DayLog.Stop?
+        let isEnd = endsRoute(before: next)
         if isStop(before: next) {
             stop = DayLog.Stop(
                 // A drive's first stop has no arrival and its last has no departure.
-                arrived: leg == .start && (departure != nil || next != nil) && !isEnd ? nil : arrival,
+                arrived: startsRoute && (departure != nil || next != nil) && !isEnd ? nil : arrival,
                 left: isEnd ? nil : departure ?? next?.date,
                 address: address ?? ""
+            )
+        }
+        if isLegTrimmed {
+            // The route starts here, so there is no drive to measure or draw.
+            return DayLog.Entry(
+                date: date, latitude: latitude, longitude: longitude, meters: 0, method: Leg.start.rawValue,
+                path: [latitude, longitude, latitude, longitude], stop: stop
             )
         }
         return DayLog.Entry(

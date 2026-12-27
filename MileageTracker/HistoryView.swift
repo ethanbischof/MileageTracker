@@ -7,14 +7,14 @@ struct HistoryView: View {
     /// Leaves out the route shapes, which would be a lot to load for every day.
     private static var allWaypoints: FetchDescriptor<Waypoint> {
         var descriptor = FetchDescriptor<Waypoint>(sortBy: [SortDescriptor(\.date, order: .reverse)])
-        descriptor.propertiesToFetch = [\.date, \.meters]
+        descriptor.propertiesToFetch = [\.date, \.meters, \.isTrimmed, \.isLegTrimmed]
         return descriptor
     }
 
     var body: some View {
         let calendar = Calendar.current
         let days = Dictionary(grouping: waypoints) { calendar.startOfDay(for: $0.date) }
-            .mapValues { $0.reduce(0) { $0 + $1.meters } }
+            .mapValues { $0.reduce(0) { $0 + $1.countedMeters } }
         let months = Dictionary(grouping: days.keys) { calendar.dateInterval(of: .month, for: $0)!.start }
 
         NavigationStack {

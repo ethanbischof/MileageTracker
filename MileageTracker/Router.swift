@@ -12,7 +12,7 @@ enum Router {
         let pending = Waypoint.Leg.pending.rawValue
         let query = FetchDescriptor<Waypoint>(predicate: #Predicate { $0.legRaw == pending },
                                           sortBy: [SortDescriptor(\.date, order: .reverse)])
-        for waypoint in (try? context.fetch(query)) ?? [] {
+        for waypoint in (try? context.fetch(query)) ?? [] where waypoint.countsLeg {
             if Task.isCancelled { return }
 
             let request = MKDirections.Request()

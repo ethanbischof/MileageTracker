@@ -14,9 +14,8 @@ struct DaySections: View {
     }
 
     var body: some View {
-        let entries = zip(waypoints, waypoints.dropFirst().map(Optional.some) + [nil]).map { $0.entry(before: $1) }
-        let log = DayLog(day: day, entries: entries)
-        let pending = waypoints.count(where: { $0.leg == .pending })
+        let log = DayLog(day: day, waypoints: waypoints)
+        let pending = waypoints.count(where: { $0.leg == .pending && $0.countsLeg })
 
         Section {
             LabeledContent {
@@ -24,14 +23,15 @@ struct DaySections: View {
             } label: {
                 Label("Distance", systemImage: "car.fill")
             }
-            .task(id: "\(scenePhase) \(log.stops.count)") {
+            .task(id: "\(scenePhase) \(log.stops.count) \(log.entries.count)") {
                 while scenePhase == .active, !Task.isCancelled {
                     let next = waypoints.dropFirst().map(Optional.some) + [nil]
-                    await Router.fillAddresses(for: zip(waypoints, next).filter { $0.isStop(before: $1) }.map(\.0))
+                    let stops = zip(waypoints, next).filter { !$0.isTrimmed && $0.isStop(before: $1) }.map(\.0)
+                    await Router.fillAddresses(for: stops)
                     try? await Task.sleep(for: .seconds(30))
                 }
             }
-            if let first = waypoints.first, let last = waypoints.last {
+            if let first = log.entries.first, let last = log.entries.last {
                 LabeledContent {
                     Text("\(first.date, format: .dateTime.hour().minute()) – \(last.date, format: .dateTime.hour().minute())")
                 } label: {
@@ -59,6 +59,10 @@ struct DaySections: View {
                     }
                 }
             }
+        }
+
+        if waypoints.count > 1 {
+            TrimSection(day: day, waypoints: waypoints)
         }
 
         if !waypoints.isEmpty {
