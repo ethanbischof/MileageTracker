@@ -14,4 +14,8 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild build -project MileageTracker.xcodeproj -scheme MileageTracker \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -quiet
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath build -quiet
+          # The icon must have made it into the app, or App Store Connect rejects it.
+          APP=build/Build/Products/Debug-iphoneos/MileageTracker.app
+          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist
+          ls $APP/AppIcon*.png
