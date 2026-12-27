@@ -3,12 +3,15 @@ import SwiftUI
 
 struct DaySections: View {
     private let day: Date
+    /// The drive since the last saved fix, if it's still going on.
+    private let liveMeters: Double
     @Query private var waypoints: [Waypoint]
 
-    init(day: Date) {
+    init(day: Date, liveMeters: Double = 0) {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
         self.day = day
+        self.liveMeters = liveMeters
         _waypoints = Query(filter: #Predicate<Waypoint> { $0.date >= start && $0.date < end }, sort: \.date)
     }
 
@@ -18,7 +21,7 @@ struct DaySections: View {
 
         Section {
             LabeledContent {
-                Text(DayLog.distance(log.meters)).monospacedDigit()
+                Text(DayLog.distance(log.meters + liveMeters)).monospacedDigit()
             } label: {
                 Label("Distance", systemImage: "car.fill")
             }

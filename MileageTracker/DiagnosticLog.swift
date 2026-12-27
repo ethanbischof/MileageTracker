@@ -1,4 +1,3 @@
-import CoreTransferable
 import UIKit
 
 /// A plain text record of what tracking did, to share when something goes wrong.
@@ -56,13 +55,5 @@ enum DiagnosticLog {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "Mileage \(version) (\(build)), iOS \(UIDevice.current.systemVersion)"
-    }
-}
-
-struct DiagnosticLogExport: Transferable {
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .plainText) { _ in
-            SentTransferredFile(try await DiagnosticLog.export())
-        }
     }
 }

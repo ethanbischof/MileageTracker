@@ -1,53 +1,31 @@
-import CoreTransferable
 import MapKit
 import SwiftData
 import UIKit
 
-// The data is only read, and the files created, once a share destination is picked.
-
-struct ExportSource: Sendable {
-    let period: Period
-    let container: ModelContainer
-
+extension MileageLog {
     @MainActor
-    func log() throws -> MileageLog {
-        MileageLog(period: period, days: try container.mainContext.fetch(Waypoint.during(period)).dayLogs)
+    init(period: Period, in context: ModelContext) throws {
+        self.init(period: period, days: try context.fetch(Waypoint.during(period)).dayLogs)
     }
-}
 
-struct CSVExport: Transferable {
-    let source: ExportSource
+    // Both run off the main thread, so the app stays responsive.
 
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .commaSeparatedText) { export in
-            let log = try await export.source.log()
-            let url = URL.temporaryDirectory.appending(path: log.period.fileName + ".csv")
-            try Data(log.csv.utf8).write(to: url)
-            return SentTransferredFile(url)
-        }
+    @concurrent
+    func csvFile() async throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: period.fileName + ".csv")
+        try Data(csv.utf8).write(to: url)
+        return url
     }
-}
 
-struct PDFExport: Transferable {
-    let source: ExportSource
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .pdf) { export in
-            let log = try await export.source.log()
-            let url = URL.temporaryDirectory.appending(path: log.period.fileName + ".pdf")
-            do {
-                try await log.pdf().write(to: url)
-            } catch {
-                await DiagnosticLog.add("PDF failed: \((error as NSError).domain) \((error as NSError).code)")
-                throw error
-            }
-            return SentTransferredFile(url)
-        }
+    @concurrent
+    func pdfFile() async throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: period.fileName + ".pdf")
+        try await pdf().write(to: url)
+        return url
     }
 }
 
 private extension MileageLog {
-    @MainActor
     func pdf() async throws -> Data {
         let page = CGRect(x: 0, y: 0, width: 612, height: 792) // US Letter
         let mapFrame = CGRect(x: 36, y: 120, width: 540, height: 636)
@@ -119,7 +97,6 @@ private extension MileageLog {
         }
     }
 
-    @MainActor
     func mapImage(size: CGSize) async throws -> UIImage {
         let lines = entries.map { entry in
             stride(from: 0, to: entry.path.count - 1, by: 2).map {

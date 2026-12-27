@@ -16,6 +16,8 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     static let shared = Tracker()
 
     private static let interval: TimeInterval = 3 * 60
+    /// How often the distance is brought up to date while the app is open.
+    private static let liveInterval: TimeInterval = 15
     private static let minimumMove: CLLocationDistance = 150
 
     let container: ModelContainer
@@ -23,6 +25,8 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     private(set) var startedAt = TrackingStatus.saved.startedAt
     private(set) var authorization: CLAuthorizationStatus
     private(set) var isPrecise: Bool
+    /// The drive since the last saved fix. Only kept up to date while the app is open.
+    private(set) var liveMeters: CLLocationDistance = 0
 
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private nonisolated(unsafe) let fixManager = CLLocationManager()
@@ -33,6 +37,10 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var anchor: CLLocation?
     @ObservationIgnored private var hasRestFix = false
     @ObservationIgnored private var fixStarted: Date?
+    /// The requested fix only updates `liveMeters`; it isn't due to be saved.
+    @ObservationIgnored private var isLiveFix = false
+    @ObservationIgnored private var liveUpdated = Date.distantPast
+    @ObservationIgnored private var routing: Task<Void, Never>?
     /// Coarse updates since the last saved fix, for the diagnostic log.
     @ObservationIgnored private var updates = 0
     @ObservationIgnored private var widgetRefreshed = Date.distantPast
@@ -109,6 +117,7 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         last?.isEnd = true
         try? container.mainContext.save()
         last = nil
+        liveMeters = 0
         anchor = nil
 
         fixStarted = nil
@@ -169,24 +178,39 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
             // Once parked, ask for a clearer move so GPS jitter doesn't end the stop.
             let elapsed = location.timestamp.timeIntervalSince(last.date)
             let isResting = last.departure == nil && elapsed > Self.interval
-            if isNear(location, last.location, within: isResting ? 250 : Self.minimumMove) { return }
+            if isNear(location, last.location, within: isResting ? 250 : Self.minimumMove) {
+                liveMeters = 0
+                return
+            }
             if last.departure == nil { last.departure = location.timestamp }
-            if elapsed < Self.interval { return }
+            if elapsed < Self.interval {
+                if UIApplication.shared.applicationState == .active,
+                   Date.now.timeIntervalSince(liveUpdated) >= Self.liveInterval { requestFix(live: true) }
+                return
+            }
         }
         requestFix()
     }
 
-    private func requestFix() {
+    private func requestFix(live: Bool = false) {
+        // A fix that is due to be saved takes over from a live one.
+        if !live { isLiveFix = false }
         // One request at a time, but don't wait forever for a lost answer.
         if let fixStarted, Date.now.timeIntervalSince(fixStarted) < 60 { return }
         if fixStarted != nil { DiagnosticLog.add("fix timed out, asking again") }
         fixStarted = .now
+        isLiveFix = live
         fixManager.requestLocation()
     }
 
     private func finishFix(_ location: CLLocation?) {
         guard state == .on, fixStarted != nil else { return }
         fixStarted = nil
+        if isLiveFix {
+            liveUpdated = .now
+            if let location, isUsable(location) { updateLiveDistance(to: location) }
+            return
+        }
         // Without an accurate fix, such as in a garage, the coarse location will do.
         if let location = location ?? manager.location { saveIfMoved(location) }
     }
@@ -213,7 +237,31 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
             + "\(Int(waypoint.meters)) m from the last one, \(updates) updates since")
         updates = 0
         last = waypoint
+        liveMeters = 0
+        fillRoutes()
         updateWidget()
+    }
+
+    /// Finds the roads for new fixes right away, also in the background. What
+    /// can't be looked up now, such as without a connection, is retried later.
+    func fillRoutes() {
+        guard routing == nil else { return }
+        routing = Task {
+            await Router.fillRoutes(in: container.mainContext)
+            routing = nil
+            updateWidget()
+        }
+    }
+
+    private func updateLiveDistance(to location: CLLocation) {
+        guard let last else { return }
+        Task {
+            let straight = location.distance(from: last.location)
+            let route = try? await Router.route(from: last.location, to: location,
+                                                seconds: location.timestamp.timeIntervalSince(last.date))
+            // A newer fix may have been saved, or tracking stopped, in the meantime.
+            if self.last === last { liveMeters = max(route?.distance ?? 0, straight) }
+        }
     }
 
     private func isUsable(_ location: CLLocation) -> Bool {

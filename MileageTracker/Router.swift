@@ -1,11 +1,23 @@
 import MapKit
 import SwiftData
 
-/// Looks up driving routes and addresses with Apple Maps. Runs only while the
-/// app is open, so tracking itself needs no network.
+/// Looks up driving routes and addresses with Apple Maps. Tracking itself needs
+/// no network: whatever can't be looked up is retried later.
 @MainActor
 enum Router {
     private static let topSpeed = 45.0 // m/s, about 100 mph
+
+    /// The road route between two fixes, or nil if there is no believable one.
+    static func route(from origin: CLLocation, to destination: CLLocation, seconds: TimeInterval) async throws -> MKRoute? {
+        let request = MKDirections.Request()
+        request.source = MKMapItem(location: origin, address: nil)
+        request.destination = MKMapItem(location: destination, address: nil)
+        request.transportType = .automobile
+        let route = try await MKDirections(request: request).calculate().routes.first
+        // A fix that lands on the wrong side of a highway can produce a long
+        // detour that nobody could have driven in the time available.
+        return route.flatMap { $0.distance <= seconds * topSpeed ? $0 : nil }
+    }
 
     static func fillRoutes(in context: ModelContext) async {
         let pending = Waypoint.Leg.pending.rawValue
@@ -14,18 +26,10 @@ enum Router {
         for waypoint in (try? context.fetch(query)) ?? [] where waypoint.countsLeg {
             if Task.isCancelled { return }
 
-            let request = MKDirections.Request()
             let origin = CLLocation(latitude: waypoint.fromLatitude, longitude: waypoint.fromLongitude)
-            request.source = MKMapItem(location: origin, address: nil)
-            request.destination = MKMapItem(location: waypoint.location, address: nil)
-            request.transportType = .automobile
-
             do {
-                let route = try await MKDirections(request: request).calculate().routes.first
-                let seconds = waypoint.date.timeIntervalSince(waypoint.fromDate)
-                // A fix that lands on the wrong side of a highway can produce a long
-                // detour that nobody could have driven in the time available.
-                if let route, route.distance <= seconds * topSpeed {
+                if let route = try await route(from: origin, to: waypoint.location,
+                                               seconds: waypoint.date.timeIntervalSince(waypoint.fromDate)) {
                     waypoint.meters = max(route.distance, waypoint.meters)
                     waypoint.path = route.polyline.latLons
                     waypoint.leg = .road

@@ -74,13 +74,12 @@ private struct ExportSections: View {
         }
 
         if !waypoints.isEmpty {
-            let source = ExportSource(period: period, container: context.container)
             Section {
-                ShareLink(item: PDFExport(source: source), preview: SharePreview(period.fileName + ".pdf")) {
-                    Label("PDF with Map", systemImage: "map")
+                ShareFileButton(title: "PDF with Map", systemImage: "map") {
+                    try await MileageLog(period: period, in: context).pdfFile()
                 }
-                ShareLink(item: CSVExport(source: source), preview: SharePreview(period.fileName + ".csv")) {
-                    Label("CSV Spreadsheet", systemImage: "tablecells")
+                ShareFileButton(title: "CSV Spreadsheet", systemImage: "tablecells") {
+                    try await MileageLog(period: period, in: context).csvFile()
                 }
             } footer: {
                 let routes = waypoints.count(where: { $0.leg == .pending && $0.countsLeg })

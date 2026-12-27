@@ -14,7 +14,9 @@ Xcode 27 or later.
 
 ## Good to know
 - Don't swipe the app away in the app switcher while tracking; that can stop it.
-- Road routes are fetched while the app is open, and need a connection.
+- Road routes need a connection. Without one, distances are estimates until the
+  app is back online. Addresses are looked up while the app is open.
+- While the app is open, the distance updates about every 15 seconds.
 - `method` in the CSV: `start` (tracking switched on, or the route
   was trimmed to start here), `road` (Apple Maps route),
   `straight` (no believable route), `pending` (route not fetched yet).

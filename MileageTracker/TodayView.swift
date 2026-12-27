@@ -45,13 +45,13 @@ struct TodayView: View {
                         }
                     }
                 }
-                DaySections(day: today)
+                DaySections(day: today, liveMeters: tracker.liveMeters)
                 Section {
                     Link(destination: URL(string: "mailto:ethan@ethan-it.com?subject=Mileage%20Help")!) {
                         Label("Contact Support", systemImage: "envelope")
                     }
-                    ShareLink(item: DiagnosticLogExport(), preview: SharePreview("Mileage Diagnostics")) {
-                        Label("Share Diagnostic Log", systemImage: "doc.text")
+                    ShareFileButton(title: "Share Diagnostic Log", systemImage: "doc.text") {
+                        try DiagnosticLog.export()
                     }
                     Link(destination: URL(string: "https://ethanbischof.github.io/MileageTracker/privacy.html")!) {
                         Label("Privacy Policy", systemImage: "hand.raised")
