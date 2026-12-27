@@ -34,12 +34,12 @@
       },
       "translucency": {
         "enabled": true,
-        "value": 0.45
+        "value": 0.5
       },
       "refractivity": {
         "enabled": true,
-        "depth": 0.35,
-        "strength": 0.3
+        "depth": 0.5,
+        "strength": 0.15
       }
     },
     {

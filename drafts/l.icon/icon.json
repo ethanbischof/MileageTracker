@@ -34,7 +34,7 @@
       },
       "translucency": {
         "enabled": true,
-        "value": 0.45
+        "value": 0.5
       },
       "refractivity": {
         "enabled": true,
