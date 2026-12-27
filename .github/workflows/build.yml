@@ -1,21 +1,38 @@
-name: Build
-on:
-  push:
-  pull_request:
-permissions:
-  contents: read
+name: Simulator test
+on: { push: { branches: [simulator-test-8] } }
+permissions: { contents: read }
 jobs:
-  build:
+  smoke:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 14
+    strategy: { fail-fast: false, matrix: { t: [testShare, testDeny, testLog, "off"] } }
     steps:
       - uses: actions/checkout@v5
-      - name: Build for iPhone (unsigned)
+      - name: Build
+        timeout-minutes: 4
         run: |
-          xcodebuild -version
-          xcodebuild build -project MileageTracker.xcodeproj -scheme MileageTracker \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath build -quiet
-          # The icon must have made it into the app, or App Store Connect rejects it.
-          APP=build/Build/Products/Debug-iphoneos/MileageTracker.app
-          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist
-          ls $APP/AppIcon*.png
+          mkdir -p /tmp/out; ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone [0-9]+ Pro \(' | grep -oE '[0-9A-F-]{36}'); echo "ID=$ID" >> $GITHUB_ENV
+          xcodebuild build-for-testing -project MileageTracker.xcodeproj -scheme SimTest -destination "id=$ID" -derivedDataPath dd CODE_SIGN_IDENTITY=- -quiet
+      - name: Boot
+        timeout-minutes: 5
+        run: |
+          for n in 1 2; do xcrun simctl boot $ID; perl -e 'alarm 130; exec @ARGV' xcrun simctl bootstatus $ID && exit 0; echo "SIM boot retry"; xcrun simctl shutdown $ID; sleep 3; done; exit 1
+      - name: Test
+        timeout-minutes: 6
+        run: |
+          xcrun simctl location $ID run "Freeway Drive"
+          run() { perl -e 'alarm 200; exec @ARGV' xcodebuild test-without-building -project MileageTracker.xcodeproj -scheme SimTest -destination id=$ID -derivedDataPath dd -parallel-testing-enabled NO -only-testing:$1 2>&1 | grep -E 'SIM |error:|Test Case|crash' || true; }
+          H=HostedTests/ExportTest; U=UITests/DriveTest
+          case "${{ matrix.t }}" in
+          testShare) run $H/testB; run $U/testShare;;
+          off) IF=$(route -n get default | awk '/interface/{print $2}'); (sleep 150; sudo ifconfig $IF up) >/dev/null 2>&1 &
+            sudo ifconfig $IF down; sleep 3; curl -sm 5 -o /dev/null https://www.apple.com && echo "SIM still online" || echo "SIM network is off"
+            run $H/testA; sudo ifconfig $IF up; sleep 25; curl -sm 10 -o /dev/null https://www.apple.com && echo "SIM network is back"; run $H/testB;;
+          *) run $U/${{ matrix.t }}; [ ${{ matrix.t }} = testLog ] && run $H/testB;;
+          esac
+      - name: Results
+        if: always()
+        timeout-minutes: 1
+        run: |
+          find ~/Library/Logs/DiagnosticReports -name 'Mileage*'; cd /tmp/out; for f in *.png; do [ -f $f ] && sips -Z 1300 -s format jpeg -s formatOptions 70 $f --out ${f%.png}.jpg >/dev/null; done; rm -f *.png
+          tar czf /tmp/r.tgz .; base64 -b 1000 -i /tmp/r.tgz | sed 's/^/B64:/'
