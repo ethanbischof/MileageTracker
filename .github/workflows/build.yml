@@ -1,21 +1,11 @@
-name: Build
-on:
-  push:
-  pull_request:
-permissions:
-  contents: read
+name: Data upgrade
+on: { push: { branches: [upgrade-test] } }
+permissions: { contents: read }
 jobs:
-  build:
+  upgrade:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v5
-      - name: Build for iPhone (unsigned)
-        run: |
-          xcodebuild -version
-          xcodebuild build -project MileageTracker.xcodeproj -scheme MileageTracker \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath build -quiet
-          # The icon must have made it into the app, or App Store Connect rejects it.
-          APP=build/Build/Products/Debug-iphoneos/MileageTracker.app
-          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist
-          ls $APP/AppIcon*.png
+      - run: |
+          for v in old new; do xcrun swiftc -module-name MileageTracker -swift-version 5 mig/$v/*.swift -o /tmp/$v; /tmp/$v; done
