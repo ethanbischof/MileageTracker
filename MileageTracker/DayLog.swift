@@ -15,7 +15,8 @@ struct DayLog: Sendable {
     var day: Date
     var entries: [Entry]
 
-    var miles: Double { Self.miles(entries.reduce(0) { $0 + $1.meters }) }
+    var meters: Double { entries.reduce(0) { $0 + $1.meters } }
+    var miles: Double { Self.miles(meters) }
     var fileName: String { "Mileage " + Self.format(day, "yyyy-MM-dd") }
 
     var csv: String {
@@ -33,6 +34,11 @@ struct DayLog: Sendable {
         }
         return (["time,latitude,longitude,leg_miles,total_miles,method"] + rows)
             .joined(separator: "\r\n") + "\r\n"
+    }
+
+    /// Text such as "12.3 mi".
+    static func distance(_ meters: Double) -> String {
+        miles(meters).formatted(.number.precision(.fractionLength(1))) + " mi"
     }
 
     private static func miles(_ meters: Double) -> Double { meters / 1609.344 }

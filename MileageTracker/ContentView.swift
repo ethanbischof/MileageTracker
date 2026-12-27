@@ -3,7 +3,30 @@ import SwiftUI
 
 struct ContentView: View {
     let tracker: Tracker
-    @State private var day = Date.now
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        TabView {
+            TodayView(tracker: tracker)
+                .tabItem { Label("Today", systemImage: "car.fill") }
+            HistoryView()
+                .tabItem { Label("History", systemImage: "calendar") }
+        }
+        .task(id: scenePhase) {
+            // Keep going while the app is open; Apple limits how fast routes can be requested.
+            while scenePhase == .active, !Task.isCancelled {
+                await Router.fillRoutes(in: context)
+                tracker.updateWidget()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+}
+
+private struct TodayView: View {
+    let tracker: Tracker
+    @State private var today = Date.now
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -29,13 +52,15 @@ struct ContentView: View {
                         Text("For reliable tracking, set Location to Always and turn on Precise Location.")
                     }
                 }
-                DaySections(day: $day)
+                DaySections(day: today)
             }
-            .navigationTitle("Mileage")
+            .navigationTitle("Today")
         }
-        .onChange(of: scenePhase) { oldPhase, _ in
-            // Come back to today when the app is reopened.
-            if oldPhase == .background { day = .now }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { today = .now }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            today = .now
         }
     }
 
@@ -45,16 +70,67 @@ struct ContentView: View {
     }
 }
 
-private struct DaySections: View {
-    @Binding private var day: Date
-    @Query private var stops: [Stop]
-    @Environment(\.modelContext) private var context
-    @Environment(\.scenePhase) private var scenePhase
+private struct HistoryView: View {
+    @Query(HistoryView.allStops) private var stops: [Stop]
 
-    init(day: Binding<Date>) {
-        let start = Calendar.current.startOfDay(for: day.wrappedValue)
+    /// Leaves out the route shapes, which would be a lot to load for every day.
+    private static var allStops: FetchDescriptor<Stop> {
+        var descriptor = FetchDescriptor<Stop>(sortBy: [SortDescriptor(\.date, order: .reverse)])
+        descriptor.propertiesToFetch = [\.date, \.meters]
+        return descriptor
+    }
+
+    var body: some View {
+        let calendar = Calendar.current
+        let days = Dictionary(grouping: stops) { calendar.startOfDay(for: $0.date) }
+            .mapValues { $0.reduce(0) { $0 + $1.meters } }
+        let months = Dictionary(grouping: days.keys) { calendar.dateInterval(of: .month, for: $0)!.start }
+
+        NavigationStack {
+            List {
+                ForEach(months.keys.sorted(by: >), id: \.self) { month in
+                    Section {
+                        ForEach(months[month]!.sorted(by: >), id: \.self) { day in
+                            NavigationLink(value: day) {
+                                LabeledContent {
+                                    Text(DayLog.distance(days[day]!)).monospacedDigit()
+                                } label: {
+                                    Text(day, format: .dateTime.weekday(.wide).month().day())
+                                }
+                            }
+                        }
+                    } header: {
+                        HStack {
+                            Text(month, format: .dateTime.month(.wide).year())
+                            Spacer()
+                            Text(DayLog.distance(months[month]!.reduce(0) { $0 + days[$1]! }))
+                        }
+                    }
+                }
+            }
+            .overlay {
+                if stops.isEmpty {
+                    ContentUnavailableView("No Drives", systemImage: "car",
+                                           description: Text("Days you track will appear here."))
+                }
+            }
+            .navigationTitle("History")
+            .navigationDestination(for: Date.self) { day in
+                List { DaySections(day: day) }
+                    .navigationTitle(Text(day, format: .dateTime.month().day().year()))
+            }
+        }
+    }
+}
+
+private struct DaySections: View {
+    private let day: Date
+    @Query private var stops: [Stop]
+
+    init(day: Date) {
+        let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
-        _day = day
+        self.day = day
         _stops = Query(filter: #Predicate<Stop> { $0.date >= start && $0.date < end }, sort: \.date)
     }
 
@@ -63,12 +139,8 @@ private struct DaySections: View {
         let pending = stops.count(where: { $0.leg == .pending })
 
         Section {
-            DatePicker(selection: $day, in: ...Date.now, displayedComponents: .date) {
-                Label("Date", systemImage: "calendar")
-            }
             LabeledContent {
-                Text("\(log.miles, format: .number.precision(.fractionLength(1))) mi")
-                    .monospacedDigit()
+                Text(DayLog.distance(log.meters)).monospacedDigit()
             } label: {
                 Label("Distance", systemImage: "car.fill")
             }
@@ -84,14 +156,6 @@ private struct DaySections: View {
         } footer: {
             if pending > 0 {
                 Text("Finding road routes: \(pending) left. Distance is an estimate until then.")
-            }
-        }
-        .task(id: scenePhase) {
-            // Keep going while the app is open; Apple limits how fast routes can be requested.
-            while scenePhase == .active, !Task.isCancelled {
-                await Router.fillRoutes(in: context)
-                Tracker.shared.updateWidget()
-                try? await Task.sleep(for: .seconds(30))
             }
         }
 
