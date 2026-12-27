@@ -74,3 +74,21 @@ struct DayLog: Sendable {
         return formatter.string(from: date)
     }
 }
+
+extension Waypoint {
+    func entry(before next: Waypoint?) -> DayLog.Entry {
+        var stop: DayLog.Stop?
+        if isStop(before: next) {
+            stop = DayLog.Stop(
+                // A drive's first stop has no arrival and its last has no departure.
+                arrived: leg == .start && (departure != nil || next != nil) && !isEnd ? nil : arrival,
+                left: isEnd ? nil : departure ?? next?.date,
+                address: address ?? ""
+            )
+        }
+        return DayLog.Entry(
+            date: date, latitude: latitude, longitude: longitude, meters: meters, method: legRaw,
+            path: path.isEmpty ? [fromLatitude, fromLongitude, latitude, longitude] : path, stop: stop
+        )
+    }
+}
