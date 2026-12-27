@@ -1,6 +1,7 @@
 import Foundation
+import SwiftData
 
-/// A plain copy of one day's data, used for totals and export.
+/// A plain copy of one day's data, used for totals and exports.
 struct DayLog: Sendable {
     struct Entry: Sendable {
         var date: Date
@@ -36,38 +37,16 @@ struct DayLog: Sendable {
 
     var meters: Double { entries.reduce(0) { $0 + $1.meters } }
     var miles: Double { Self.miles(meters) }
-    var fileName: String { "Mileage " + Self.format(day, "yyyy-MM-dd") }
-
     var stops: [Stop] { entries.compactMap(\.stop) }
-
-    var csv: String {
-        var total = 0.0
-        let rows = entries.map { entry in
-            total += entry.meters
-            return [
-                Self.format(entry.date, "yyyy-MM-dd HH:mm:ss"),
-                String(format: "%.6f", entry.latitude),
-                String(format: "%.6f", entry.longitude),
-                String(format: "%.2f", Self.miles(entry.meters)),
-                String(format: "%.2f", Self.miles(total)),
-                entry.method,
-                entry.stop?.arrived.map { Self.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
-                entry.stop?.left.map { Self.format($0, "yyyy-MM-dd HH:mm:ss") } ?? "",
-                entry.stop.map { "\"" + $0.address.replacingOccurrences(of: "\"", with: "\"\"") + "\"" } ?? "",
-            ].joined(separator: ",")
-        }
-        return (["time,latitude,longitude,leg_miles,total_miles,method,arrived,left,address"] + rows)
-            .joined(separator: "\r\n") + "\r\n"
-    }
 
     /// Text such as "12.3 mi".
     static func distance(_ meters: Double) -> String {
         miles(meters).formatted(.number.precision(.fractionLength(1))) + " mi"
     }
 
-    private static func miles(_ meters: Double) -> Double { meters / 1609.344 }
+    static func miles(_ meters: Double) -> Double { meters / 1609.344 }
 
-    private static func format(_ date: Date, _ pattern: String) -> String {
+    static func format(_ date: Date, _ pattern: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = pattern
@@ -76,6 +55,13 @@ struct DayLog: Sendable {
 }
 
 extension Waypoint {
+    static func during(_ period: Period) -> FetchDescriptor<Waypoint> {
+        let start = period.interval.start
+        let end = period.interval.end
+        return FetchDescriptor(predicate: #Predicate { $0.date >= start && $0.date < end },
+                               sortBy: [SortDescriptor(\.date)])
+    }
+
     func entry(before next: Waypoint?) -> DayLog.Entry {
         var stop: DayLog.Stop?
         if isStop(before: next) {
@@ -90,5 +76,32 @@ extension Waypoint {
             date: date, latitude: latitude, longitude: longitude, meters: meters, method: legRaw,
             path: path.isEmpty ? [fromLatitude, fromLongitude, latitude, longitude] : path, stop: stop
         )
+    }
+}
+
+/// These expect waypoints sorted by date. Each day stands on its own, so a stop
+/// is the same whether its day or its whole month is shown.
+extension [Waypoint] {
+    var dayLogs: [DayLog] {
+        days.map { day in
+            DayLog(day: day[0].date, entries: day.withNext.map { $0.entry(before: $1) })
+        }
+    }
+
+    var stops: [Waypoint] {
+        days.flatMap { $0.withNext.filter { $0.isStop(before: $1) }.map(\.0) }
+    }
+
+    var metersByDay: [Date: Double] {
+        reduce(into: [:]) { $0[Calendar.current.startOfDay(for: $1.date), default: 0] += $1.meters }
+    }
+
+    private var days: [[Waypoint]] {
+        Dictionary(grouping: self) { Calendar.current.startOfDay(for: $0.date) }
+            .sorted { $0.key < $1.key }.map(\.value)
+    }
+
+    private var withNext: [(Waypoint, Waypoint?)] {
+        Array<(Waypoint, Waypoint?)>(zip(self, dropFirst().map(Optional.some) + [nil]))
     }
 }

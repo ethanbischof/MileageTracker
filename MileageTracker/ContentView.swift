@@ -12,6 +12,8 @@ struct ContentView: View {
                 .tabItem { Label("Today", systemImage: "car.fill") }
             HistoryView()
                 .tabItem { Label("History", systemImage: "calendar") }
+            ExportView()
+                .tabItem { Label("Export", systemImage: "square.and.arrow.up") }
         }
         .task(id: scenePhase) {
             // Keep going while the app is open; Apple limits how fast routes can be requested.

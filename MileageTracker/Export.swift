@@ -1,34 +1,47 @@
 import CoreTransferable
 import MapKit
+import SwiftData
 import UIKit
 
-// The files are only created once a share destination is picked.
+// The data is only read, and the files created, once a share destination is picked.
+
+struct ExportSource: Sendable {
+    let period: Period
+    let container: ModelContainer
+
+    @MainActor
+    func log() throws -> MileageLog {
+        MileageLog(period: period, days: try container.mainContext.fetch(Waypoint.during(period)).dayLogs)
+    }
+}
 
 struct CSVExport: Transferable {
-    let log: DayLog
+    let source: ExportSource
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .commaSeparatedText) { export in
-            let url = URL.temporaryDirectory.appending(path: export.log.fileName + ".csv")
-            try Data(export.log.csv.utf8).write(to: url)
+            let log = try await export.source.log()
+            let url = URL.temporaryDirectory.appending(path: log.period.fileName + ".csv")
+            try Data(log.csv.utf8).write(to: url)
             return SentTransferredFile(url)
         }
     }
 }
 
 struct PDFExport: Transferable {
-    let log: DayLog
+    let source: ExportSource
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .pdf) { export in
-            let url = URL.temporaryDirectory.appending(path: export.log.fileName + ".pdf")
-            try await export.log.pdf().write(to: url)
+            let log = try await export.source.log()
+            let url = URL.temporaryDirectory.appending(path: log.period.fileName + ".pdf")
+            try await log.pdf().write(to: url)
             return SentTransferredFile(url)
         }
     }
 }
 
-private extension DayLog {
+private extension MileageLog {
     @MainActor
     func pdf() async throws -> Data {
         let page = CGRect(x: 0, y: 0, width: 612, height: 792) // US Letter
@@ -37,36 +50,67 @@ private extension DayLog {
 
         return UIGraphicsPDFRenderer(bounds: page).pdfData { context in
             context.beginPage()
-            let title = "Mileage for " + day.formatted(date: .long, time: .omitted)
+            let title = "Mileage for " + period.title
             title.draw(at: CGPoint(x: 36, y: 36), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 22)])
 
             var summary = String(format: "%.1f miles", miles)
-            if let first = entries.first, let last = entries.last {
+            if case .day = period, let first = entries.first, let last = entries.last {
                 summary += ", \(first.date.formatted(date: .omitted, time: .shortened))"
                     + " to \(last.date.formatted(date: .omitted, time: .shortened))"
             }
             summary.draw(at: CGPoint(x: 36, y: 72), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])
             map.draw(in: mapFrame)
+            if case .month = period { drawDays(in: context) }
             drawStops(in: context, page: page)
         }
     }
 
+    /// One page: even 31 days and the total fit.
+    func drawDays(in context: UIGraphicsPDFRendererContext) {
+        context.beginPage()
+        "Miles per Day".draw(at: CGPoint(x: 36, y: 36), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 18)])
+        var y = 72.0
+        func drawRow(_ label: String, _ miles: Double, font: UIFont) {
+            label.draw(at: CGPoint(x: 36, y: y), withAttributes: [.font: font])
+            let text = String(format: "%.1f", miles)
+            let width = text.size(withAttributes: [.font: font]).width
+            text.draw(at: CGPoint(x: 300 - width, y: y), withAttributes: [.font: font])
+            y += 20
+        }
+        for day in days {
+            drawRow(day.title, day.miles, font: .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+        }
+        drawRow("Total", miles, font: .monospacedDigitSystemFont(ofSize: 12, weight: .bold))
+    }
+
     func drawStops(in context: UIGraphicsPDFRendererContext, page: CGRect) {
         let heading: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 18)]
+        let dayHeading: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 13)]
         let body: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 12)]
         var y = page.maxY
-        for stop in stops {
-            let addressFrame = CGRect(x: 200, y: 0, width: page.width - 236, height: .greatestFiniteMagnitude)
-            let height = ceil(stop.address.boundingRect(with: addressFrame.size, options: .usesLineFragmentOrigin,
-                                                        attributes: body, context: nil).height)
-            if y + height > page.maxY - 36 {
-                context.beginPage()
-                "Stops".draw(at: CGPoint(x: 36, y: 36), withAttributes: heading)
-                y = 72
+        for day in days {
+            // A month's stops are grouped under their day.
+            var title: String?
+            if case .month = period { title = day.title }
+            for stop in day.stops {
+                let addressFrame = CGRect(x: 200, y: 0, width: page.width - 236, height: .greatestFiniteMagnitude)
+                let height = ceil(stop.address.boundingRect(with: addressFrame.size, options: .usesLineFragmentOrigin,
+                                                            attributes: body, context: nil).height)
+                if y + height + (title == nil ? 0 : 34) > page.maxY - 36 {
+                    context.beginPage()
+                    "Stops".draw(at: CGPoint(x: 36, y: 36), withAttributes: heading)
+                    y = 72
+                }
+                if let text = title {
+                    if y > 72 { y += 10 }
+                    text.draw(at: CGPoint(x: 36, y: y), withAttributes: dayHeading)
+                    y += 24
+                    title = nil
+                }
+                stop.times.draw(at: CGPoint(x: 36, y: y), withAttributes: body)
+                stop.address.draw(in: CGRect(x: 200, y: y, width: addressFrame.width, height: height), withAttributes: body)
+                y += height + 10
             }
-            stop.times.draw(at: CGPoint(x: 36, y: y), withAttributes: body)
-            stop.address.draw(in: CGRect(x: 200, y: y, width: addressFrame.width, height: height), withAttributes: body)
-            y += height + 10
         }
     }
 
@@ -114,4 +158,8 @@ private extension DayLog {
             }
         }
     }
+}
+
+private extension DayLog {
+    var title: String { day.formatted(.dateTime.weekday(.wide).month(.wide).day()) }
 }

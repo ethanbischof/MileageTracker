@@ -5,7 +5,7 @@ struct HistoryView: View {
     @Query(HistoryView.allWaypoints) private var waypoints: [Waypoint]
 
     /// Leaves out the route shapes, which would be a lot to load for every day.
-    private static var allWaypoints: FetchDescriptor<Waypoint> {
+    static var allWaypoints: FetchDescriptor<Waypoint> {
         var descriptor = FetchDescriptor<Waypoint>(sortBy: [SortDescriptor(\.date, order: .reverse)])
         descriptor.propertiesToFetch = [\.date, \.meters]
         return descriptor
@@ -13,29 +13,25 @@ struct HistoryView: View {
 
     var body: some View {
         let calendar = Calendar.current
-        let days = Dictionary(grouping: waypoints) { calendar.startOfDay(for: $0.date) }
-            .mapValues { $0.reduce(0) { $0 + $1.meters } }
+        let days = waypoints.metersByDay
         let months = Dictionary(grouping: days.keys) { calendar.dateInterval(of: .month, for: $0)!.start }
 
         NavigationStack {
             List {
                 ForEach(months.keys.sorted(by: >), id: \.self) { month in
                     Section {
-                        ForEach(months[month]!.sorted(by: >), id: \.self) { day in
-                            NavigationLink(value: day) {
-                                LabeledContent {
-                                    Text(DayLog.distance(days[day]!)).monospacedDigit()
-                                } label: {
-                                    Text(day, format: .dateTime.weekday(.wide).month().day())
-                                }
+                        NavigationLink(value: Period.month(month)) {
+                            LabeledContent {
+                                Text(DayLog.distance(months[month]!.reduce(0) { $0 + days[$1]! })).monospacedDigit()
+                            } label: {
+                                Text("Month Summary")
                             }
                         }
-                    } header: {
-                        HStack {
-                            Text(month, format: .dateTime.month(.wide).year())
-                            Spacer()
-                            Text(DayLog.distance(months[month]!.reduce(0) { $0 + days[$1]! }))
+                        ForEach(months[month]!.sorted(by: >), id: \.self) { day in
+                            DayLink(day: day, meters: days[day]!)
                         }
+                    } header: {
+                        Text(month, format: .dateTime.month(.wide).year())
                     }
                 }
             }
@@ -46,6 +42,9 @@ struct HistoryView: View {
                 }
             }
             .navigationTitle("History")
+            .navigationDestination(for: Period.self) { period in
+                MonthView(month: period.interval.start)
+            }
             .navigationDestination(for: Date.self) { day in
                 List { DaySections(day: day) }
                     .navigationTitle(Text(day, format: .dateTime.month().day().year()))
