@@ -6,8 +6,7 @@ PDF with a map. Apple frameworks only; needs iOS 17 and Xcode 16 or later.
 
 ## Install
 1. Open `MileageTracker.xcodeproj` in Xcode.
-2. Target > Signing & Capabilities: choose your team and change the bundle
-   identifier from `com.example.MileageTracker` to something unique.
+2. Target > Signing & Capabilities: choose your team.
 3. Select your iPhone and press Run.
 4. Turn tracking on and allow location. In Settings, set Location to **Always**
    with **Precise Location** on.
@@ -18,3 +17,15 @@ PDF with a map. Apple frameworks only; needs iOS 17 and Xcode 16 or later.
 - `method` in the CSV: `start` (tracking switched on), `road` (Apple Maps route),
   `straight` (no believable route), `pending` (route not fetched yet).
 - The fix interval and movement threshold are at the top of `Tracker.swift`.
+
+## TestFlight
+Run the **TestFlight** workflow from the repository's Actions tab. It needs an
+app record in App Store Connect for `com.ethanbischof.MileageTracker`, and these
+Actions secrets:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_TEAM_ID` | Team ID from the Apple Developer membership page |
+| `ASC_KEY_ID` | Key ID of an App Store Connect team API key with the Admin role |
+| `ASC_ISSUER_ID` | Issuer ID shown above the list of keys |
+| `ASC_KEY_P8` | Full contents of the downloaded `.p8` file |

@@ -1,0 +1,42 @@
+name: TestFlight
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: testflight
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Archive
+        run: |
+          xcodebuild archive -project MileageTracker.xcodeproj -scheme MileageTracker \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO -quiet
+      # Apple signs the app during export, so no certificate is stored here.
+      - name: Sign and upload
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for name in TEAM_ID KEY_ID ISSUER_ID KEY_P8; do
+            [ -n "${!name}" ] || { echo "::error::Missing secret for $name (see README)"; exit 1; }
+          done
+          KEY="$RUNNER_TEMP/key.p8"
+          OPTIONS="$RUNNER_TEMP/export.plist"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$KEY_P8" > "$KEY")
+          plutil -create xml1 "$OPTIONS"
+          plutil -insert method -string app-store-connect "$OPTIONS"
+          plutil -insert destination -string upload "$OPTIONS"
+          plutil -insert signingStyle -string automatic "$OPTIONS"
+          plutil -insert teamID -string "$TEAM_ID" "$OPTIONS"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportOptionsPlist "$OPTIONS" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
