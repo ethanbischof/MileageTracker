@@ -22,26 +22,30 @@ jobs:
       - name: Probe (temporary)
         if: always()
         run: |
-          H=$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/MapKit.framework/Headers
-          grep -B2 -A25 "MKErrorCode" $H/MKTypes.h || true
-          cat > "$RUNNER_TEMP/p.swift" <<'S'
-          import MapKit
-          import Contacts
-          for (a, b) in [(37.3349, -122.0090), (40.7580, -73.9855), (41.8827, -87.6233), (34.0195, -118.4912), (44.4280, -110.5885), (51.5007, -0.1246), (0.0, -30.0), (38.5, -117.2)] {
+          { echo 'import MapKit'; echo 'import Contacts'
+            sed -n '/^private extension MKMapItem/,/^}/p' MileageTracker/Router.swift
+            cat <<'S'
+          let points = [(37.3349, -122.0090), (40.7580, -73.9855), (34.0195, -118.4912), (44.4280, -110.5885), (51.5007, -0.1246), (0.0, -30.0), (38.5, -117.2),
+            (36.4617, -116.8656), (47.6101, -122.2015), (39.0458, -94.5833), (35.2220, -101.8313), (41.5000, -99.6000), (45.6000, -110.5700), (30.2672, -97.7431), (40.0379, -76.3055),
+            (38.9072, -77.0369), (18.4655, -66.1057), (33.4484, -112.0740), (36.1000, -115.1700), (43.0731, -89.4012), (32.0000, -104.5000), (46.8000, -103.5000), (48.8584, 2.2945), (43.6532, -79.3832), (35.6812, 139.7671),
+            (-90.0, 0.0), (-75.0, 90.0), (0.0, -160.0), (200.0, 0.0)]
+          var same = 0
+          for (a, b) in points {
             let l = CLLocation(latitude: a, longitude: b)
-            print("==", a, b)
+            var old = "?", new = "?", raw = ""
             do { let p = try await CLGeocoder().reverseGeocodeLocation(l).first
-              print("old:", p?.postalAddress?.street as Any, p?.name as Any, p?.locality as Any, p?.administrativeArea as Any)
-            } catch { print("old error:", error as NSError) }
-            do { let items = try await MKReverseGeocodingRequest(location: l)!.mapItems
-              print("count", items.count)
-              if let m = items.first { let r = m.addressRepresentations
-                print("name:", m.name as Any); print("short:", m.address?.shortAddress as Any); print("full:", m.address?.fullAddress as Any)
-                print("city:", r?.cityName as Any, r?.cityWithContext as Any, r?.cityWithContext(.short) as Any, r?.cityWithContext(.full) as Any, r?.regionName as Any)
-                print("rep:", r?.fullAddress(includingRegion: false, singleLine: true) as Any)
-                print("rep multi:", r?.fullAddress(includingRegion: false, singleLine: false) as Any) }
-            } catch { print("new error:", error as NSError) }
+              let parts = [p?.postalAddress?.street ?? p?.name, p?.locality, p?.administrativeArea].compactMap { $0 }.filter { !$0.isEmpty }
+              old = parts.isEmpty ? "COORDS" : parts.joined(separator: ", ")
+            } catch { old = "\((error as NSError).domain) \((error as NSError).code)" }
+            do { let m = try await MKReverseGeocodingRequest(location: l)?.mapItems.first
+              new = m?.streetCityState ?? "COORDS"
+              raw = "\(m?.name ?? "-") | \(m?.address?.shortAddress ?? "-") | \(m?.address?.fullAddress ?? "-") | \(m?.addressRepresentations?.cityWithContext(.short) ?? "-")"
+            } catch { new = "\((error as NSError).domain) \((error as NSError).code)" }
+            if old == new { same += 1 }
+            print(old == new ? "SAME" : "DIFF", a, b, "\n  old:", old, "\n  new:", new, "\n  raw:", raw)
+            try await Task.sleep(for: .seconds(1))
           }
+          print(same, "of", points.count)
           S
-          perl -e 'alarm 180; exec @ARGV' swift "$RUNNER_TEMP/p.swift" || true
-          xcrun simctl list devices available
+          } > "$RUNNER_TEMP/p.swift"
+          perl -e 'alarm 240; exec @ARGV' swift "$RUNNER_TEMP/p.swift"

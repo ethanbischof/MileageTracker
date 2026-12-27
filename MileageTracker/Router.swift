@@ -1,4 +1,3 @@
-import Contacts
 import MapKit
 import SwiftData
 
@@ -16,7 +15,8 @@ enum Router {
             if Task.isCancelled { return }
 
             let request = MKDirections.Request()
-            request.source = MKMapItem(location: CLLocation(latitude: waypoint.fromLatitude, longitude: waypoint.fromLongitude), address: nil)
+            let origin = CLLocation(latitude: waypoint.fromLatitude, longitude: waypoint.fromLongitude)
+            request.source = MKMapItem(location: origin, address: nil)
             request.destination = MKMapItem(location: waypoint.location, address: nil)
             request.transportType = .automobile
 
@@ -45,9 +45,9 @@ enum Router {
         for stop in stops where stop.address == nil {
             if Task.isCancelled { return }
             do {
-                let placemark = try await CLGeocoder().reverseGeocodeLocation(stop.location).first
-                stop.address = placemark?.shortAddress ?? stop.coordinateText
-            } catch let error as CLError where error.code == .geocodeFoundNoResult {
+                let place = try await MKReverseGeocodingRequest(location: stop.location)?.mapItems.first
+                stop.address = place?.streetCityState ?? stop.coordinateText
+            } catch let error as MKError where error.code == .placemarkNotFound {
                 stop.address = stop.coordinateText
             } catch {
                 return // offline or rate-limited: retried later
@@ -56,11 +56,19 @@ enum Router {
     }
 }
 
-private extension CLPlacemark {
-    var shortAddress: String? {
-        let parts = [postalAddress?.street ?? name, locality, administrativeArea]
-            .compactMap { $0 }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+private extension MKMapItem {
+    /// "street, city, state", or nil if there is no city, such as at sea.
+    /// MapKit only offers "street, city" and "city, state", so join the two.
+    var streetCityState: String? {
+        guard let cityState = addressRepresentations?.cityWithContext(.short), !cityState.isEmpty else { return nil }
+        var parts = (address?.shortAddress ?? "").components(separatedBy: ", ")
+        let city = parts.removeLast()
+        let street = parts.joined(separator: ", ")
+        let state = cityState.components(separatedBy: ", ").last
+        // Without a street, MapKit puts the name of the area or its ZIP code there.
+        let isStreet = street != city && address?.fullAddress.contains(street + ", ") == true
+        return [isStreet ? street : nil, city, state == city ? nil : state]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
