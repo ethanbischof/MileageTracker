@@ -7,7 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1E0E5861612C33996891610C /* DriveTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD3CD45CE2F287B8727DB30 /* DriveTest.swift */; };
+		228D96F96FEA8ABCD30B3ADC /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A60E69AF75C25A47EDCEC0E /* Foundation.framework */; };
 		3D42B9E70B41599315710538 /* MileageWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0BF4AEE44DB01DAA9946E63 /* MileageWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B505E921DAE71BDFA1D8B4FF /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A60E69AF75C25A47EDCEC0E /* Foundation.framework */; };
+		F63938B6707603DB50C663C6 /* ExportTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07F5F6CBE9A0CCC21109927D /* ExportTest.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -17,6 +21,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = 1C203F8FB752265BAE1EABED;
 			remoteInfo = MileageWidget;
+		};
+		3F808E690C91CDE4D758E0C1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000009;
+			remoteInfo = MileageTracker;
+		};
+		ED66DCA097C4F79DF8E9BEC1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000009;
+			remoteInfo = MileageTracker;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -35,11 +53,16 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		07F5F6CBE9A0CCC21109927D /* ExportTest.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExportTest.swift; path = HostedTests/ExportTest.swift; sourceTree = "<group>"; };
 		1427BEEB2E05A4C454AFFF9B /* Widget-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "Widget-Info.plist"; sourceTree = "<group>"; };
+		4CCEFD2E0AEBB47C018B3FEF /* HostedTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HostedTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6A60E69AF75C25A47EDCEC0E /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		A10000000000000000000001 /* MileageTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MileageTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0BF4AEE44DB01DAA9946E63 /* MileageWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MileageWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CBD3CD45CE2F287B8727DB30 /* DriveTest.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DriveTest.swift; path = UITests/DriveTest.swift; sourceTree = "<group>"; };
 		E395C4F043315CEE0991B9ED /* AppGroup.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = AppGroup.entitlements; sourceTree = "<group>"; };
 		F0A1D5F1BD1AEDEFDAE3D3E5 /* App-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "App-Info.plist"; sourceTree = "<group>"; };
+		F703B438F41BB7D90DF09292 /* UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -67,6 +90,22 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		33EB8CEFE0192E1503F1E840 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				228D96F96FEA8ABCD30B3ADC /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53B4B769AB48B78F3C9B9634 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B505E921DAE71BDFA1D8B4FF /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A10000000000000000000004 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -103,6 +142,9 @@
 				E82F07314B4307AA1171ACDC /* Shared */,
 				A10000000000000000000008 /* Products */,
 				5FF3719D43A7E9AF645E213B /* Config */,
+				E80C1FD84E6C8D4FCF4D8FE0 /* Frameworks */,
+				CBD3CD45CE2F287B8727DB30 /* DriveTest.swift */,
+				07F5F6CBE9A0CCC21109927D /* ExportTest.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -111,8 +153,26 @@
 			children = (
 				A10000000000000000000001 /* MileageTracker.app */,
 				C0BF4AEE44DB01DAA9946E63 /* MileageWidget.appex */,
+				F703B438F41BB7D90DF09292 /* UITests.xctest */,
+				4CCEFD2E0AEBB47C018B3FEF /* HostedTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		B0121010FCEA74BEDE031BD5 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				6A60E69AF75C25A47EDCEC0E /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		E80C1FD84E6C8D4FCF4D8FE0 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				B0121010FCEA74BEDE031BD5 /* iOS */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -139,6 +199,24 @@
 			productReference = C0BF4AEE44DB01DAA9946E63 /* MileageWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		22F8C7E8C97E63EB13209679 /* UITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F6EEC315323C15B1385BD9F7 /* Build configuration list for PBXNativeTarget "UITests" */;
+			buildPhases = (
+				895A48418B68F94C4FB9F3B0 /* Sources */,
+				33EB8CEFE0192E1503F1E840 /* Frameworks */,
+				B9B7416563D21024F16A8B9B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9DA2B5DDD3313367342B49B7 /* PBXTargetDependency */,
+			);
+			name = UITests;
+			productName = UITests;
+			productReference = F703B438F41BB7D90DF09292 /* UITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		A10000000000000000000009 /* MileageTracker */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A1000000000000000000000B /* Build configuration list for PBXNativeTarget "MileageTracker" */;
@@ -161,6 +239,24 @@
 			productName = MileageTracker;
 			productReference = A10000000000000000000001 /* MileageTracker.app */;
 			productType = "com.apple.product-type.application";
+		};
+		D8B32A211525F63D91340BBC /* HostedTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6515A98AE1C7F98894E7330C /* Build configuration list for PBXNativeTarget "HostedTests" */;
+			buildPhases = (
+				746A533236C29EC3F6DEF486 /* Sources */,
+				53B4B769AB48B78F3C9B9634 /* Frameworks */,
+				28DB207C94D92C17A7F5E759 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9CDDDF9EE7E4C86333978C5E /* PBXTargetDependency */,
+			);
+			name = HostedTests;
+			productName = HostedTests;
+			productReference = 4CCEFD2E0AEBB47C018B3FEF /* HostedTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -187,11 +283,20 @@
 			targets = (
 				A10000000000000000000009 /* MileageTracker */,
 				1C203F8FB752265BAE1EABED /* MileageWidget */,
+				22F8C7E8C97E63EB13209679 /* UITests */,
+				D8B32A211525F63D91340BBC /* HostedTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		28DB207C94D92C17A7F5E759 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		6E650810D709EFE65D63F528 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -206,13 +311,36 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B9B7416563D21024F16A8B9B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		746A533236C29EC3F6DEF486 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F63938B6707603DB50C663C6 /* ExportTest.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		756BD313BCA557D6DFA16EA9 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		895A48418B68F94C4FB9F3B0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1E0E5861612C33996891610C /* DriveTest.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -231,6 +359,18 @@
 			name = MileageWidget;
 			target = 1C203F8FB752265BAE1EABED /* MileageWidget */;
 			targetProxy = 15A72BA5FA23E9D2B75F6F4F /* PBXContainerItemProxy */;
+		};
+		9CDDDF9EE7E4C86333978C5E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MileageTracker;
+			target = A10000000000000000000009 /* MileageTracker */;
+			targetProxy = ED66DCA097C4F79DF8E9BEC1 /* PBXContainerItemProxy */;
+		};
+		9DA2B5DDD3313367342B49B7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MileageTracker;
+			target = A10000000000000000000009 /* MileageTracker */;
+			targetProxy = 3F808E690C91CDE4D758E0C1 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -364,9 +504,78 @@
 			};
 			name = Release;
 		};
+		BEB207C92A8D964C31C2CA56 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ethanbischof.MileageTracker.UITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = MileageTracker;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C7A7C5FD066FB6FBC8DFA3EE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ethanbischof.MileageTracker.UITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = MileageTracker;
+			};
+			name = Debug;
+		};
+		CD967E7EA1FDD58032CEFF1A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ethanbischof.MileageTracker.HostedTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MileageTracker.app/MileageTracker";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E9BD599F46F9E6F8F2E2B5B3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ethanbischof.MileageTracker.HostedTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MileageTracker.app/MileageTracker";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		6515A98AE1C7F98894E7330C /* Build configuration list for PBXNativeTarget "HostedTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CD967E7EA1FDD58032CEFF1A /* Release */,
+				E9BD599F46F9E6F8F2E2B5B3 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		691473418FED0F9EC9F4BF69 /* Build configuration list for PBXNativeTarget "MileageWidget" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -390,6 +599,15 @@
 			buildConfigurations = (
 				A1000000000000000000000F /* Debug */,
 				A10000000000000000000010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F6EEC315323C15B1385BD9F7 /* Build configuration list for PBXNativeTarget "UITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BEB207C92A8D964C31C2CA56 /* Release */,
+				C7A7C5FD066FB6FBC8DFA3EE /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

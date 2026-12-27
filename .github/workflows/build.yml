@@ -1,21 +1,34 @@
-name: Build
-on:
-  push:
-  pull_request:
-permissions:
-  contents: read
+name: Simulator test
+on: { push: { branches: [simulator-test-4] } }
+permissions: { contents: read }
 jobs:
-  build:
+  simulate:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { t: [testWidget] } }
     steps:
       - uses: actions/checkout@v5
-      - name: Build for iPhone (unsigned)
+      - name: Build
         run: |
-          xcodebuild -version
-          xcodebuild build -project MileageTracker.xcodeproj -scheme MileageTracker \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath build -quiet
-          # The icon must have made it into the app, or App Store Connect rejects it.
-          APP=build/Build/Products/Debug-iphoneos/MileageTracker.app
-          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist
-          ls $APP/AppIcon*.png
+          mkdir -p /tmp/out; xcodebuild -version
+          ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 17 \(' | grep -oE '[0-9A-F-]{36}')
+          echo "ID=$ID" >> $GITHUB_ENV
+          xcrun simctl boot $ID
+          xcodebuild build-for-testing -project MileageTracker.xcodeproj -scheme SimTest -destination "id=$ID" -derivedDataPath dd CODE_SIGN_IDENTITY=- -quiet
+          xcrun simctl bootstatus $ID
+      - name: Test
+        run: |
+          if [ ${{ matrix.t }} = testDrive ]; then
+            xcrun simctl location $ID start --speed=15 --interval=1 37.3349,-122.0090 37.3230,-122.0322
+            (sleep 440; xcrun simctl location $ID start --speed=25 --interval=1 37.3230,-122.0322 37.3688,-122.0363) &
+          else xcrun simctl ui $ID appearance dark; xcrun simctl location $ID run "Freeway Drive"; fi
+          T="xcodebuild test-without-building -project MileageTracker.xcodeproj -scheme SimTest -destination id=$ID -derivedDataPath dd -parallel-testing-enabled NO"
+          $T -only-testing:UITests/DriveTest/${{ matrix.t }} 2>&1 | grep -E 'SIM |error:|Test Case|crash' || true
+          $T -only-testing:HostedTests 2>&1 | grep -E 'SIM |error:|Test Case|crash' || true
+      - name: Results
+        if: always()
+        run: |
+          cd /tmp/out; ls -l
+          find ~/Library/Logs/DiagnosticReports -name 'Mileage*'
+          for f in *.png; do sips -Z 1300 -s format jpeg -s formatOptions 70 $f --out ${f%.png}.jpg >/dev/null; done
+          tar czf /tmp/r.tgz *.jpg export.*; base64 -b 1000 -i /tmp/r.tgz | sed 's/^/B64:/'
