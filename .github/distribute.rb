@@ -33,7 +33,7 @@ end
 app = api(:Get, "apps", query: { "filter[bundleId]" => BUNDLE_ID }).first or abort "::error::App not found"
 groups = api(:Get, "betaGroups", query: { "filter[app]" => app["id"], "filter[isInternalGroup]" => false })
 puts "External groups: #{groups.count}"
-exit if groups.empty? # Internal groups get new builds by themselves.
+exit if groups.empty? && !ENV["DRY_RUN"]
 
 # Apple usually needs 5 to 30 minutes to process an upload.
 build = nil
