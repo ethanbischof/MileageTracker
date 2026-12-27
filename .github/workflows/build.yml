@@ -19,3 +19,29 @@ jobs:
           APP=build/Build/Products/Debug-iphoneos/MileageTracker.app
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist
           ls $APP/AppIcon*.png
+      - name: Probe (temporary)
+        if: always()
+        run: |
+          H=$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/MapKit.framework/Headers
+          cat $H/MKReverseGeocodingRequest.h $H/MKAddress.h $H/MKAddressRepresentations.h $H/MKMapItem.h $H/MKError.h
+          cat > "$RUNNER_TEMP/p.swift" <<'S'
+          import MapKit
+          import Contacts
+          for (a, b) in [(37.3349, -122.0090), (40.7580, -73.9855), (41.8827, -87.6233), (34.0195, -118.4912), (44.4280, -110.5885), (51.5007, -0.1246), (0.0, -30.0), (38.5, -117.2)] {
+            let l = CLLocation(latitude: a, longitude: b)
+            print("==", a, b)
+            do { let p = try await CLGeocoder().reverseGeocodeLocation(l).first
+              print("old:", p?.postalAddress?.street as Any, p?.name as Any, p?.locality as Any, p?.administrativeArea as Any)
+            } catch { print("old error:", error as NSError) }
+            do { let items = try await MKReverseGeocodingRequest(location: l)!.mapItems
+              print("count", items.count)
+              if let m = items.first { let r = m.addressRepresentations
+                print("name:", m.name as Any); print("short:", m.address?.shortAddress as Any); print("full:", m.address?.fullAddress as Any)
+                print("city:", r?.cityName as Any, r?.cityWithContext as Any, r?.cityWithContext(.short) as Any, r?.cityWithContext(.full) as Any, r?.regionName as Any)
+                print("rep:", r?.fullAddress(includingRegion: false, singleLine: true) as Any)
+                print("rep multi:", r?.fullAddress(includingRegion: false, singleLine: false) as Any) }
+            } catch { print("new error:", error as NSError) }
+          }
+          S
+          perl -e 'alarm 180; exec @ARGV' swift "$RUNNER_TEMP/p.swift" || true
+          xcrun simctl list devices available
