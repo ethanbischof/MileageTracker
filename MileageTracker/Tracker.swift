@@ -7,8 +7,9 @@ import WidgetKit
 /// Saves one accurate GPS fix every few minutes while moving.
 ///
 /// iOS suspends background apps, so a plain timer would not fire. Instead,
-/// location updates stay on at a coarse, low-power setting, which keeps the app
-/// alive, and accuracy is raised briefly each time a fix is due.
+/// one location manager stays on at a coarse, low-power setting, which keeps the
+/// app alive, and a second one requests a single accurate fix when one is due.
+/// (Changing the accuracy of a running manager can silently stop its updates.)
 @MainActor
 @Observable
 final class Tracker: NSObject, CLLocationManagerDelegate {
@@ -16,9 +17,6 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
 
     private static let interval: TimeInterval = 3 * 60
     private static let minimumMove: CLLocationDistance = 150
-    private static let goodAccuracy: CLLocationAccuracy = 30
-    private static let fixTimeout: TimeInterval = 30
-    private static let idleAccuracy = kCLLocationAccuracyHundredMeters
 
     let container: ModelContainer
     private(set) var isOn = TrackingStatus.saved.isOn
@@ -27,9 +25,9 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
     private(set) var isPrecise: Bool
 
     @ObservationIgnored private let manager = CLLocationManager()
+    @ObservationIgnored private nonisolated(unsafe) let fixManager = CLLocationManager()
     @ObservationIgnored private var last: CLLocation?
     @ObservationIgnored private var fixStarted: Date?
-    @ObservationIgnored private var bestFix: CLLocation?
     @ObservationIgnored private var widgetRefreshed = Date.distantPast
 
     private override init() {
@@ -43,11 +41,16 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
         super.init()
 
         manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         manager.activityType = .automotiveNavigation
         manager.distanceFilter = kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically = false
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
+
+        fixManager.delegate = self
+        fixManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        fixManager.allowsBackgroundLocationUpdates = true
 
         if isOn {
             var latest = FetchDescriptor<Stop>(sortBy: [SortDescriptor(\.date, order: .reverse)])
@@ -75,19 +78,17 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
 
     private func stop() {
         // Capture where the last drive ended, even if the next fix wasn't due yet.
-        let recent = [bestFix, manager.location].compactMap { $0 }
-            .filter { isUsable($0) && $0.horizontalAccuracy <= 100 }
-            .max { $0.timestamp < $1.timestamp }
-        if let recent, hasMoved(to: recent) { save(recent) }
+        if let location = manager.location { saveIfMoved(location) }
 
         isOn = false
-        endFix()
+        fixStarted = nil
+        fixManager.stopUpdatingLocation()
         manager.stopUpdatingLocation()
         manager.stopMonitoringSignificantLocationChanges()
     }
 
     private func startUpdates() {
-        endFix()
+        fixStarted = nil
         manager.startUpdatingLocation()
         // Lets iOS relaunch the app if it was closed to free up memory.
         manager.startMonitoringSignificantLocationChanges()
@@ -119,28 +120,28 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
 
     // MARK: Fixes
 
-    private func handle(_ location: CLLocation) {
-        guard isOn, isUsable(location) else { return }
+    private func requestFixIfDue(at location: CLLocation) {
+        guard isOn, isUsable(location), hasMoved(to: location) else { return }
+        if let last, location.timestamp.timeIntervalSince(last.timestamp) < Self.interval { return }
+        // One request at a time, but don't wait forever for a lost answer.
+        if let fixStarted, Date.now.timeIntervalSince(fixStarted) < 60 { return }
+        fixStarted = .now
+        fixManager.requestLocation()
+    }
 
-        guard let fixStarted else {
-            let due = last.map { location.timestamp.timeIntervalSince($0.timestamp) >= Self.interval } ?? true
-            if due, hasMoved(to: location) {
-                self.fixStarted = .now
-                manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-            }
-            return
-        }
+    private func finishFix(_ location: CLLocation?) {
+        guard isOn, fixStarted != nil else { return }
+        fixStarted = nil
+        // Without an accurate fix, such as in a garage, the coarse location will do.
+        if let location = location ?? manager.location { saveIfMoved(location) }
+    }
 
-        // Prefer the newer reading on a tie, since the car is probably moving.
-        if location.horizontalAccuracy <= (bestFix?.horizontalAccuracy ?? .infinity) {
-            bestFix = location
-        }
-        guard let bestFix else { return }
-        let timedOut = Date.now.timeIntervalSince(fixStarted) > Self.fixTimeout
-        if bestFix.horizontalAccuracy <= Self.goodAccuracy || timedOut {
-            if hasMoved(to: bestFix) { save(bestFix) }
-            endFix()
-        }
+    private func saveIfMoved(_ location: CLLocation) {
+        guard isUsable(location), hasMoved(to: location) else { return }
+        container.mainContext.insert(Stop(location, from: last))
+        try? container.mainContext.save()
+        last = location
+        updateWidget()
     }
 
     private func isUsable(_ location: CLLocation) -> Bool {
@@ -157,32 +158,26 @@ final class Tracker: NSObject, CLLocationManagerDelegate {
             && location.distance(from: last) > max(Self.minimumMove, location.horizontalAccuracy)
     }
 
-    private func endFix() {
-        fixStarted = nil
-        bestFix = nil
-        manager.desiredAccuracy = Self.idleAccuracy
-    }
-
-    private func save(_ location: CLLocation) {
-        container.mainContext.insert(Stop(location, from: last))
-        try? container.mainContext.save()
-        last = location
-        updateWidget()
-    }
-
     // MARK: CLLocationManagerDelegate (called on the main thread)
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let location = locations.last else { return }
+        let isFix = manager === fixManager
         MainActor.assumeIsolated {
-            for location in locations { handle(location) }
+            isFix ? finishFix(location) : requestFixIfDue(at: location)
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // Temporary failures such as tunnels; Core Location keeps trying.
+        // The continuous manager keeps trying by itself after temporary failures.
+        let isFix = manager === fixManager
+        MainActor.assumeIsolated {
+            if isFix { finishFix(nil) }
+        }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard manager !== fixManager else { return }
         MainActor.assumeIsolated {
             authorization = self.manager.authorizationStatus
             isPrecise = self.manager.accuracyAuthorization == .fullAccuracy
